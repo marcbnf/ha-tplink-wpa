@@ -11,9 +11,11 @@ import re
 MASK = "***"
 
 # Known secret fields seen on TP-Link TDDP devices.
-SECRET_FIELDS = frozenset({"cPskSecret", "cPassWD", "cUsrPIN", "cApPin", "cRadiusKey"})
+SECRET_FIELDS = frozenset(
+    {"cPskSecret", "cPassWD", "cUsrPIN", "cApPin", "cRadiusKey", "cKeyVal", "powerlineKey"}
+)
 
-_SECRET_NAME_RE = re.compile(r"psk|passw|passwd|pwd|secret|wepkey|wpakey|radiuskey|token|cookie", re.I)
+_SECRET_NAME_RE = re.compile(r"psk|passw|passwd|pwd|secret|wepkey|wpakey|radiuskey|keyval|token|cookie", re.I)
 # "PIN"/"Pin" as a word part ("cUsrPIN", "bWpsPinEnable"), but not "Ping".
 _PIN_RE = re.compile(r"(?:PIN|Pin)(?![a-z])")
 # "cKey", "wepKey1", "key" ...
