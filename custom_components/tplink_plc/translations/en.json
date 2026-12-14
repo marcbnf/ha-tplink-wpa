@@ -1,0 +1,118 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TP-Link powerline device",
+        "description": "Unofficial integration, not affiliated with TP-Link. Enter the address of the device and the password of its web interface.",
+        "data": {
+          "host": "Host",
+          "password": "Password"
+        },
+        "data_description": {
+          "host": "IP address or host name of the device, e.g. 192.168.0.100.",
+          "password": "Password of the device's web interface."
+        }
+      },
+      "profile": {
+        "title": "Choose the model",
+        "description": "The model of {host} could not be detected automatically. Choose its profile. Features not confirmed for this model stay hidden unless you enable experimental features in the options.",
+        "data": {
+          "profile": "Model profile"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Password rejected",
+        "description": "The device at {host} rejected the password. Enter the current password of its web interface.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure the device",
+        "description": "Change the address of the device. Leave the password empty to keep the current one.",
+        "data": {
+          "host": "Host",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the device. Check the address and that the web interface answers on port 80.",
+      "invalid_auth": "The device rejected the password.",
+      "unexpected_response": "The device answered in an unexpected way. This model or firmware may not be supported yet.",
+      "unknown": "Unexpected error, see the logs."
+    },
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "reauth_successful": "The password was updated.",
+      "reconfigure_successful": "The device was reconfigured.",
+      "wrong_device": "The device at this address is not the one configured in this entry."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Poll interval",
+          "experimental": "Experimental features"
+        },
+        "data_description": {
+          "scan_interval": "Seconds between two polls (60 to 600). These devices are slow: keep it at 60 or more.",
+          "experimental": "Also create entities for features not yet confirmed on this model (marked 'unconfirmed' in its profile). They may not work: please report the result."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "wifi_2_4ghz": {
+        "name": "Wi-Fi 2.4 GHz"
+      },
+      "wifi_5ghz": {
+        "name": "Wi-Fi 5 GHz"
+      },
+      "led": {
+        "name": "LEDs"
+      }
+    },
+    "sensor": {
+      "connected_clients": {
+        "name": "Connected devices",
+        "unit_of_measurement": "devices"
+      },
+      "plc_neighbors": {
+        "name": "Powerline devices",
+        "unit_of_measurement": "devices"
+      },
+      "plc_tx_rate": {
+        "name": "Powerline TX rate to {neighbor}"
+      },
+      "plc_rx_rate": {
+        "name": "Powerline RX rate from {neighbor}"
+      }
+    },
+    "binary_sensor": {
+      "plc_connected": {
+        "name": "Powerline network"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Cannot connect to {host}."
+    },
+    "invalid_auth": {
+      "message": "The device rejected the password."
+    },
+    "unexpected_response": {
+      "message": "Unexpected answer from the device."
+    },
+    "write_failed": {
+      "message": "The device did not accept the change."
+    },
+    "unknown_profile": {
+      "message": "Model profile {profile} not found. Reinstall the integration or remove and add the device again."
+    }
+  }
+}

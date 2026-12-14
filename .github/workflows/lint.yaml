@@ -1,0 +1,31 @@
+name: Lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - run: pip install -r requirements_test.txt
+      - name: Ruff
+        run: |
+          ruff check custom_components scripts tests
+          ruff format --check custom_components scripts tests
+      - name: Mypy
+        run: mypy
+      - name: No secret in committed captures and docs
+        run: python scripts/redact_captures.py --check docs/ .github/ README.md README.fr.md CONTRIBUTING.md
+      - name: Profiles are valid
+        run: cd custom_components/tplink_plc && python -m tddp profiles

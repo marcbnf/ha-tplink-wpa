@@ -1,0 +1,7 @@
+# Development configuration, mounted by docker-compose.yml.
+default_config:
+
+logger:
+  default: info
+  logs:
+    custom_components.tplink_plc: debug

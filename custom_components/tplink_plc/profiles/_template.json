@@ -1,0 +1,46 @@
+{
+  "$schema": "profile.schema.json",
+  "schema_version": 1,
+  "id": "tl-wpaxxxx",
+  "manufacturer": "TP-Link",
+  "model": "TL-WPAXXXX",
+  "hardware_versions": [],
+  "firmware_versions": [],
+  "sources": [],
+  "notes": "Copy this file to <model>.json (lowercase, no leading underscore). status: verified = tested on the device, captured = seen in a capture, unconfirmed = guess. null = unknown, the feature is not created.",
+  "detect": {
+    "status": "unconfirmed",
+    "block": null,
+    "field": null,
+    "pattern": null
+  },
+  "device_info": {
+    "status": "unconfirmed",
+    "block": null,
+    "mac_field": null,
+    "model_field": null,
+    "firmware_field": null,
+    "hardware_field": null
+  },
+  "switches": {
+    "wifi_2_4ghz": {"status": "unconfirmed", "block": null, "field": null, "on": "1", "off": "0"},
+    "wifi_5ghz": {"status": "unconfirmed", "block": null, "field": null, "on": "1", "off": "0"},
+    "led": {"status": "unconfirmed", "block": null, "field": null, "on": "1", "off": "0"}
+  },
+  "buttons": {
+    "reboot": {"status": "unconfirmed"}
+  },
+  "sensors": {
+    "connected_clients": {"status": "unconfirmed", "code": null, "body": ""}
+  },
+  "plc": {
+    "status": "unconfirmed",
+    "code": null,
+    "body": "",
+    "id_field": null,
+    "name_field": null,
+    "tx_rate_field": null,
+    "rx_rate_field": null,
+    "rate_unit": "Mbit/s"
+  }
+}

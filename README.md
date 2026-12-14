@@ -1,0 +1,128 @@
+# TP-Link Powerline (unofficial) for Home Assistant
+
+[Français](README.fr.md)
+
+Control TP-Link powerline Wi-Fi extenders (TL-WPA range) from Home Assistant:
+turn each Wi-Fi band on or off, reboot the device, and follow the powerline
+network. It also aims at other TP-Link extenders and powerline devices that use the
+same web interface (`tplinkplc.net`).
+
+> [!IMPORTANT]
+> This is an **unofficial** project. It is **not affiliated with, endorsed by or
+> supported by TP-Link**. "TP-Link" and model names are trademarks of their owners
+> and are only used to say which devices this integration talks to.
+> It uses the device's local web interface, which is undocumented and may change
+> with a firmware update. Use it at your own risk.
+
+## Supported devices
+
+Support is described by **model profiles** (`custom_components/tplink_plc/profiles/`).
+Each feature in a profile has a status:
+
+| Status | Meaning | Entity created |
+|---|---|---|
+| `verified` | tested on a real device | yes |
+| `captured` | seen in captures of the web interface, not yet tested | yes |
+| `unconfirmed` | a guess, **to be confirmed** | only with the *Experimental features* option |
+
+### TL-WPA7617
+
+| Feature | Status | Notes |
+|---|---|---|
+| Wi-Fi 5 GHz switch | captured | block `33\|2,1,0`, field `bEnable` |
+| Wi-Fi 2.4 GHz switch | **to be confirmed** | block `32\|2,0,0` assumed: the web interface reads it with the 5 GHz block |
+| LED switch | **to be confirmed** | block unknown: not created |
+| Reboot button | **to be confirmed** | code 6; request body to confirm |
+| Connected devices | **to be confirmed** | code 13; answer format to confirm |
+| Powerline neighbours, rates, network status | **to be confirmed** | code 121; field names unknown: not created |
+| Model detection, MAC address, firmware | **to be confirmed** | block unknown: you choose the model by hand during setup |
+
+Other models: none yet. [Add yours](CONTRIBUTING.md#add-a-model): no code needed.
+
+## Installation
+
+Requires Home Assistant **2026.3** or newer.
+
+### With the Marketplace (HACS)
+
+Home Assistant 2026.11 and newer: **Settings → Marketplace**, open the menu and add
+`https://github.com/marcbnf/ha-tplink-wpa` as a custom repository (category
+*Integration*), then install **TP-Link Powerline (unofficial)** and restart.
+Older versions with HACS: same steps in HACS.
+
+### Manually
+
+Copy `custom_components/tplink_plc/` from this repository (or extract `tplink_plc.zip`
+from a release) into `config/custom_components/tplink_plc/` and restart Home Assistant.
+
+## Configuration
+
+**Settings → Devices & services → Add integration → TP-Link Powerline (unofficial)**:
+
+1. Enter the address of the device (e.g. `192.168.0.100`) and the password of its web interface.
+2. The integration logs in to test them. If the model is not detected, choose its profile.
+
+Options (**Configure** on the integration):
+
+- **Poll interval**: 60 s by default, 60 to 600 s. These devices are slow: don't go lower.
+- **Experimental features**: also create entities for features marked *to be confirmed*.
+  Please report whether they work.
+
+**Reconfigure** changes the address; a rejected password opens a **re-authentication**
+dialog.
+
+## How it works, and what it will never do
+
+- One persistent TCP connection per device: the device binds its session to the
+  connection that logged in. Requests are sent one at a time. On a dropped connection
+  or an expired session, the integration reconnects once and retries.
+- A switch reads the block, changes **only the target field** (and companion fields the
+  profile names, such as `bSecCheck` for Wi-Fi), and writes the block back, as the web
+  interface does. The Wi-Fi key is part of that block: it is sent back unchanged and
+  only kept in memory during the request. It is **never stored**, logged or shown in
+  entities or diagnostics.
+- The integration **never** sends a factory reset (code 5) or a shell command (code 0),
+  whatever a profile says, and only reads with codes 2, 13 and 121.
+- Passwords, session tokens, Wi-Fi keys and WPS PINs are never logged.
+
+## Known limitations
+
+- Turning off the Wi-Fi band Home Assistant uses to reach the device cuts it off.
+  Reach the device by Ethernet or powerline.
+- *To be confirmed*: whether the web interface and Home Assistant can be logged in at
+  the same time. If the web interface logs you out, disable the integration while you
+  use it.
+- *To be confirmed*: how the device signals an expired session (HTTP 401/403 assumed).
+
+## Troubleshooting
+
+Enable debug logs (secrets are masked):
+
+```yaml
+logger:
+  logs:
+    custom_components.tplink_plc: debug
+```
+
+Download the diagnostics from the device page (identifiers and SSIDs are redacted)
+and attach them to an [issue](https://github.com/marcbnf/ha-tplink-wpa/issues).
+
+## Development
+
+```sh
+python3.14 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
+.venv/bin/pytest            # client tests use a fake TDDP device on 127.0.0.1
+docker compose up -d        # Home Assistant on http://localhost:8123, integration mounted read-only
+```
+
+The client (`custom_components/tplink_plc/tddp/`) does not depend on Home Assistant.
+To explore a device without writing anything:
+
+```sh
+cd custom_components/tplink_plc
+TPLINK_PASSWORD=... python -m tddp --host 192.168.0.100 read "33|2,1,0"
+```
+
+## License
+
+[MIT](LICENSE).

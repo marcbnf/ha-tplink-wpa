@@ -1,0 +1,468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tplink_plc model profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "manufacturer",
+    "model",
+    "detect",
+    "device_info"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.-]*$"
+    },
+    "manufacturer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hardware_versions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "firmware_versions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notes": {
+      "type": "string"
+    },
+    "detect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "verified",
+            "captured",
+            "unconfirmed"
+          ],
+          "description": "verified = tested on the device, captured = seen in a capture, unconfirmed = guess"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "block": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d+\\|\\d+,\\d+,\\d+$",
+          "description": "Block id, e.g. 33|2,1,0"
+        },
+        "field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pattern": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "device_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "verified",
+            "captured",
+            "unconfirmed"
+          ],
+          "description": "verified = tested on the device, captured = seen in a capture, unconfirmed = guess"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "block": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d+\\|\\d+,\\d+,\\d+$",
+          "description": "Block id, e.g. 33|2,1,0"
+        },
+        "mac_field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model_field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "firmware_field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hardware_field": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "switches": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wifi_2_4ghz": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "verified",
+                "captured",
+                "unconfirmed"
+              ],
+              "description": "verified = tested on the device, captured = seen in a capture, unconfirmed = guess"
+            },
+            "comment": {
+              "type": "string"
+            },
+            "block": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d+\\|\\d+,\\d+,\\d+$",
+              "description": "Block id, e.g. 33|2,1,0"
+            },
+            "field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on": {
+              "type": "string"
+            },
+            "off": {
+              "type": "string"
+            },
+            "set_if_present": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "off": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "wifi_5ghz": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "verified",
+                "captured",
+                "unconfirmed"
+              ],
+              "description": "verified = tested on the device, captured = seen in a capture, unconfirmed = guess"
+            },
+            "comment": {
+              "type": "string"
+            },
+            "block": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d+\\|\\d+,\\d+,\\d+$",
+              "description": "Block id, e.g. 33|2,1,0"
+            },
+            "field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on": {
+              "type": "string"
+            },
+            "off": {
+              "type": "string"
+            },
+            "set_if_present": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "off": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "led": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "verified",
+                "captured",
+                "unconfirmed"
+              ],
+              "description": "verified = tested on the device, captured = seen in a capture, unconfirmed = guess"
+            },
+            "comment": {
+              "type": "string"
+            },
+            "block": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^\\d+\\|\\d+,\\d+,\\d+$",
+              "description": "Block id, e.g. 33|2,1,0"
+            },
+            "field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on": {
+              "type": "string"
+            },
+            "off": {
+              "type": "string"
+            },
+            "set_if_present": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "on": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "off": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "buttons": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reboot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "verified",
+                "captured",
+                "unconfirmed"
+              ],
+              "description": "verified = tested on the device, captured = seen in a capture, unconfirmed = guess"
+            },
+            "comment": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "sensors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connected_clients": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "verified",
+                "captured",
+                "unconfirmed"
+              ],
+              "description": "verified = tested on the device, captured = seen in a capture, unconfirmed = guess"
+            },
+            "comment": {
+              "type": "string"
+            },
+            "code": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "enum": [
+                null,
+                2,
+                13,
+                121
+              ],
+              "description": "Read-only TDDP code"
+            },
+            "body": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "plc": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "verified",
+                "captured",
+                "unconfirmed"
+              ],
+              "description": "verified = tested on the device, captured = seen in a capture, unconfirmed = guess"
+            },
+            "comment": {
+              "type": "string"
+            },
+            "code": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "enum": [
+                null,
+                2,
+                13,
+                121
+              ],
+              "description": "Read-only TDDP code"
+            },
+            "body": {
+              "type": "string"
+            },
+            "id_field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name_field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tx_rate_field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rx_rate_field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "rate_unit": {
+              "enum": [
+                "Mbit/s",
+                "kbit/s"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

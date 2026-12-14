@@ -1,0 +1,15 @@
+# Development Home Assistant with the integration mounted read-only.
+#   docker compose up -d   ->  http://localhost:8123
+# The container reaches devices on your LAN through Docker's NAT.
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: ha-tplink-wpa-dev
+    restart: unless-stopped
+    ports:
+      - "8123:8123"
+    environment:
+      TZ: Europe/Paris
+    volumes:
+      - ./config:/config
+      - ./custom_components/tplink_plc:/config/custom_components/tplink_plc:ro

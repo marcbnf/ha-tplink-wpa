@@ -1,0 +1,43 @@
+[project]
+name = "ha-tplink-wpa"
+version = "0.1.0"
+description = "Unofficial Home Assistant integration for TP-Link powerline Wi-Fi extenders (TL-WPA...)"
+requires-python = ">=3.13"
+license = "MIT"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PL", "S", "TRY", "C4", "PIE", "RET"]
+ignore = [
+  "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004",
+  "TRY003", "S101", "RUF001", "RUF002", "RUF003", "TRY300",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "PLC0415", "S311"]
+"scripts/**" = ["T201"]
+"custom_components/tplink_plc/tddp/__main__.py" = ["T201"]
+"docs/**" = ["ALL"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+combine-as-imports = true
+known-first-party = ["custom_components", "tddp"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+explicit_package_bases = true
+files = ["custom_components/tplink_plc"]
+
+[[tool.mypy.overrides]]
+module = ["homeassistant.*"]
+implicit_reexport = true

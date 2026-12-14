@@ -1,0 +1,38 @@
+{
+  "entity": {
+    "switch": {
+      "wifi_2_4ghz": {
+        "default": "mdi:wifi",
+        "state": {
+          "off": "mdi:wifi-off"
+        }
+      },
+      "wifi_5ghz": {
+        "default": "mdi:wifi",
+        "state": {
+          "off": "mdi:wifi-off"
+        }
+      },
+      "led": {
+        "default": "mdi:led-on",
+        "state": {
+          "off": "mdi:led-off"
+        }
+      }
+    },
+    "sensor": {
+      "connected_clients": {
+        "default": "mdi:devices"
+      },
+      "plc_neighbors": {
+        "default": "mdi:power-plug-outline"
+      },
+      "plc_tx_rate": {
+        "default": "mdi:upload-network"
+      },
+      "plc_rx_rate": {
+        "default": "mdi:download-network"
+      }
+    }
+  }
+}

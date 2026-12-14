@@ -1,0 +1,86 @@
+{
+  "$schema": "profile.schema.json",
+  "schema_version": 1,
+  "id": "tl-wpa7617",
+  "manufacturer": "TP-Link",
+  "model": "TL-WPA7617",
+  "hardware_versions": [],
+  "firmware_versions": [],
+  "sources": [
+    "Captures of the web interface (5 GHz on/off), not yet run on hardware"
+  ],
+  "notes": "Only the 5 GHz switch comes from captures. Everything marked 'unconfirmed' is to be confirmed by a capture (see CONTRIBUTING.md).",
+  "detect": {
+    "status": "unconfirmed",
+    "comment": "To confirm: which block/field holds the model name. Until then the profile is chosen by hand in the setup dialog.",
+    "block": null,
+    "field": null,
+    "pattern": "TL-WPA7617"
+  },
+  "device_info": {
+    "status": "unconfirmed",
+    "comment": "To confirm: block holding MAC address, model, firmware and hardware versions.",
+    "block": null,
+    "mac_field": null,
+    "model_field": null,
+    "firmware_field": null,
+    "hardware_field": null
+  },
+  "switches": {
+    "wifi_5ghz": {
+      "status": "captured",
+      "comment": "Block 33|2,1,0, field bEnable. The capture shows bSecCheck 1 when turning off and 0 when turning on.",
+      "block": "33|2,1,0",
+      "field": "bEnable",
+      "on": "1",
+      "off": "0",
+      "set_if_present": {
+        "on": {"bSecCheck": "0"},
+        "off": {"bSecCheck": "1"}
+      }
+    },
+    "wifi_2_4ghz": {
+      "status": "unconfirmed",
+      "comment": "To confirm: the web interface reads 32|2,0,0 together with 33|2,1,0 after a write, so 32|2,0,0 is probably the 2.4 GHz radio. Same fields assumed.",
+      "block": "32|2,0,0",
+      "field": "bEnable",
+      "on": "1",
+      "off": "0",
+      "set_if_present": {
+        "on": {"bSecCheck": "0"},
+        "off": {"bSecCheck": "1"}
+      }
+    },
+    "led": {
+      "status": "unconfirmed",
+      "comment": "To confirm: LED block and field unknown.",
+      "block": null,
+      "field": null
+    }
+  },
+  "buttons": {
+    "reboot": {
+      "status": "unconfirmed",
+      "comment": "Code 6 is known to reboot; the request body (empty here) is to confirm."
+    }
+  },
+  "sensors": {
+    "connected_clients": {
+      "status": "unconfirmed",
+      "comment": "Code 13 lists connected devices; answer format to confirm (one record per device assumed).",
+      "code": 13,
+      "body": ""
+    }
+  },
+  "plc": {
+    "status": "unconfirmed",
+    "comment": "Code 121 returns powerline information; field names to confirm with a capture.",
+    "code": 121,
+    "body": "",
+    "id_field": null,
+    "name_field": null,
+    "tx_rate_field": null,
+    "rx_rate_field": null,
+    "rate_unit": "Mbit/s"
+  }
+}

@@ -1,0 +1,136 @@
+"""Data update coordinator: one client and one poll per device."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import timedelta
+import logging
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_SCAN_INTERVAL
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import CONF_EXPERIMENTAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .device import DeviceIdentity, async_read_identity
+from .tddp import CannotConnect, InvalidAuth, TddpClient, TddpError, UnexpectedResponse
+from .tddp.profile import ModelProfile
+
+_LOGGER = logging.getLogger(__name__)
+
+type TplinkPlcConfigEntry = ConfigEntry[TplinkPlcCoordinator]
+
+
+@dataclass(frozen=True, slots=True)
+class PlcNeighbor:
+    """One powerline device seen by this one."""
+
+    id: str
+    name: str | None
+    tx_rate: float | None
+    rx_rate: float | None
+
+
+@dataclass(slots=True)
+class TplinkPlcData:
+    """Everything read at one update. Secret fields are never included."""
+
+    blocks: dict[str, dict[str, str]] = field(default_factory=dict)
+    connected_clients: int | None = None
+    plc_neighbors: dict[str, PlcNeighbor] | None = None
+
+
+def _rate(value: str | None) -> float | None:
+    try:
+        return float(value) if value not in (None, "") else None
+    except ValueError:
+        return None
+
+
+class TplinkPlcCoordinator(DataUpdateCoordinator[TplinkPlcData]):
+    """Poll one device through its single client."""
+
+    config_entry: TplinkPlcConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        config_entry: TplinkPlcConfigEntry,
+        client: TddpClient,
+        profile: ModelProfile,
+    ) -> None:
+        seconds = config_entry.options.get(CONF_SCAN_INTERVAL)
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=config_entry,
+            name=f"{DOMAIN} {client.host}",
+            update_interval=timedelta(seconds=seconds) if seconds else DEFAULT_SCAN_INTERVAL,
+        )
+        self.client = client
+        self.profile = profile
+        self.experimental: bool = config_entry.options.get(CONF_EXPERIMENTAL, False)
+        self.identity = DeviceIdentity()
+
+    async def _async_setup(self) -> None:
+        """Read the device identity once, during the first refresh."""
+        try:
+            self.identity = await async_read_identity(self.client, self.profile)
+        except TddpError as err:
+            raise self._translate(err) from err
+
+    async def _async_update_data(self) -> TplinkPlcData:
+        try:
+            return await self._async_fetch()
+        except TddpError as err:
+            raise self._translate(err) from err
+
+    def _translate(self, err: TddpError) -> Exception:
+        if isinstance(err, InvalidAuth):
+            return ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth")
+        if isinstance(err, CannotConnect):
+            return UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+                translation_placeholders={"host": self.client.host},
+            )
+        _LOGGER.debug("Unexpected answer from %s: %s", self.client.host, err)
+        return UpdateFailed(translation_domain=DOMAIN, translation_key="unexpected_response")
+
+    async def _async_fetch(self) -> TplinkPlcData:
+        exp = self.experimental
+        data = TplinkPlcData()
+        blocks = self.profile.read_blocks(exp)
+        if blocks:
+            data.blocks = await self.client.async_read_blocks(blocks)
+        else:
+            await self.client.async_connect()  # still detect an unreachable device
+
+        # Optional reads: an unexpected answer only blanks the matching entities.
+        spec = self.profile.sensors.get("connected_clients")
+        if spec is not None and spec.enabled(exp) and spec.code is not None:
+            try:
+                resp = await self.client.async_read_code(spec.code, spec.body)
+                data.connected_clients = len(resp.records())
+            except UnexpectedResponse as err:
+                _LOGGER.debug("Connected devices not readable: %s", err)
+
+        plc = self.profile.plc
+        if plc is not None and plc.enabled(exp) and plc.code is not None and plc.id_field:
+            try:
+                resp = await self.client.async_read_code(plc.code, plc.body)
+            except UnexpectedResponse as err:
+                _LOGGER.debug("Powerline information not readable: %s", err)
+            else:
+                data.plc_neighbors = {}
+                for record in resp.records():
+                    if not (neighbor_id := record.get(plc.id_field)):
+                        continue
+                    data.plc_neighbors[neighbor_id] = PlcNeighbor(
+                        id=neighbor_id,
+                        name=record.get(plc.name_field) if plc.name_field else None,
+                        tx_rate=_rate(record.get(plc.tx_rate_field)) if plc.tx_rate_field else None,
+                        rx_rate=_rate(record.get(plc.rx_rate_field)) if plc.rx_rate_field else None,
+                    )
+        return data

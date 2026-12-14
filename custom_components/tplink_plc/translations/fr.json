@@ -1,0 +1,118 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Boîtier CPL TP-Link",
+        "description": "Intégration non officielle, non affiliée à TP-Link. Saisissez l'adresse du boîtier et le mot de passe de son interface web.",
+        "data": {
+          "host": "Hôte",
+          "password": "Mot de passe"
+        },
+        "data_description": {
+          "host": "Adresse IP ou nom d'hôte du boîtier, par exemple 192.168.0.100.",
+          "password": "Mot de passe de l'interface web du boîtier."
+        }
+      },
+      "profile": {
+        "title": "Choisir le modèle",
+        "description": "Le modèle de {host} n'a pas pu être détecté automatiquement. Choisissez son profil. Les fonctions non confirmées pour ce modèle restent masquées, sauf si vous activez les fonctions expérimentales dans les options.",
+        "data": {
+          "profile": "Profil de modèle"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Mot de passe refusé",
+        "description": "Le boîtier {host} a refusé le mot de passe. Saisissez le mot de passe actuel de son interface web.",
+        "data": {
+          "password": "Mot de passe"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer le boîtier",
+        "description": "Modifiez l'adresse du boîtier. Laissez le mot de passe vide pour garder l'actuel.",
+        "data": {
+          "host": "Hôte",
+          "password": "Mot de passe"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de joindre le boîtier. Vérifiez l'adresse et que l'interface web répond sur le port 80.",
+      "invalid_auth": "Le boîtier a refusé le mot de passe.",
+      "unexpected_response": "Le boîtier a répondu de façon inattendue. Ce modèle ou ce firmware n'est peut-être pas encore pris en charge.",
+      "unknown": "Erreur inattendue, consultez les journaux."
+    },
+    "abort": {
+      "already_configured": "Ce boîtier est déjà configuré.",
+      "reauth_successful": "Le mot de passe a été mis à jour.",
+      "reconfigure_successful": "Le boîtier a été reconfiguré.",
+      "wrong_device": "Le boîtier à cette adresse n'est pas celui de cette entrée."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Intervalle d'interrogation",
+          "experimental": "Fonctions expérimentales"
+        },
+        "data_description": {
+          "scan_interval": "Secondes entre deux interrogations (60 à 600). Ces boîtiers sont lents : gardez au moins 60.",
+          "experimental": "Créer aussi les entités des fonctions pas encore confirmées sur ce modèle (marquées « unconfirmed » dans son profil). Elles peuvent ne pas fonctionner : merci de signaler le résultat."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "wifi_2_4ghz": {
+        "name": "Wi-Fi 2,4 GHz"
+      },
+      "wifi_5ghz": {
+        "name": "Wi-Fi 5 GHz"
+      },
+      "led": {
+        "name": "Voyants"
+      }
+    },
+    "sensor": {
+      "connected_clients": {
+        "name": "Appareils connectés",
+        "unit_of_measurement": "appareils"
+      },
+      "plc_neighbors": {
+        "name": "Boîtiers CPL",
+        "unit_of_measurement": "boîtiers"
+      },
+      "plc_tx_rate": {
+        "name": "Débit CPL émis vers {neighbor}"
+      },
+      "plc_rx_rate": {
+        "name": "Débit CPL reçu de {neighbor}"
+      }
+    },
+    "binary_sensor": {
+      "plc_connected": {
+        "name": "Réseau CPL"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Impossible de joindre {host}."
+    },
+    "invalid_auth": {
+      "message": "Le boîtier a refusé le mot de passe."
+    },
+    "unexpected_response": {
+      "message": "Réponse inattendue du boîtier."
+    },
+    "write_failed": {
+      "message": "Le boîtier n'a pas accepté la modification."
+    },
+    "unknown_profile": {
+      "message": "Profil de modèle {profile} introuvable. Réinstallez l'intégration ou supprimez puis ajoutez à nouveau le boîtier."
+    }
+  }
+}

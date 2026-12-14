@@ -1,0 +1,43 @@
+name: Release
+
+# Push a tag equal to the manifest version (e.g. 0.1.0) to publish a release:
+#   git tag 0.1.0 && git push origin 0.1.0
+# The Marketplace (HACS) shows the latest release tag as the version.
+
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create release with tplink_plc.zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check that the tag matches manifest.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('custom_components/tplink_plc/manifest.json'))['version'])")
+          if [ "$TAG" != "$version" ]; then
+            echo "Tag $TAG does not match manifest version $version" >&2
+            exit 1
+          fi
+      - name: Zip the integration (for manual installs)
+        run: |
+          cd custom_components/tplink_plc
+          zip -r "$GITHUB_WORKSPACE/tplink_plc.zip" . -x '*.pyc' -x '*/__pycache__/*'
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" tplink_plc.zip --clobber
+          else
+            gh release create "$TAG" tplink_plc.zip --title "$TAG" --generate-notes --verify-tag
+          fi

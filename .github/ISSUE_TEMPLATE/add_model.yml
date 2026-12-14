@@ -1,0 +1,60 @@
+name: Add my model / confirm a feature
+description: Share what your device's web interface does, so a profile can be written or confirmed.
+labels: [model]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow [CONTRIBUTING.md → Add a model](https://github.com/marcbnf/ha-tplink-wpa/blob/main/CONTRIBUTING.md#add-a-model).
+
+        **Before pasting anything, redact it:**
+        ```sh
+        python scripts/redact_captures.py my-capture.har -o redacted/
+        python scripts/redact_captures.py --check redacted/
+        ```
+        then search the result for your Wi-Fi key, password and SSID. Never paste the
+        login requests (`code=7`).
+  - type: input
+    id: model
+    attributes:
+      label: Model and hardware version
+      placeholder: TL-WPA8631P v4
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+    validations:
+      required: true
+  - type: checkboxes
+    id: features
+    attributes:
+      label: Features covered by this report
+      options:
+        - label: Wi-Fi 2.4 GHz on/off
+        - label: Wi-Fi 5 GHz on/off
+        - label: LEDs on/off
+        - label: Reboot
+        - label: Connected devices
+        - label: Powerline neighbours / rates
+        - label: Model, MAC address, firmware (device information)
+  - type: textarea
+    id: reads
+    attributes:
+      label: Redacted reads (code 2 bodies and answers, or `python -m tddp read` output)
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: writes
+    attributes:
+      label: Redacted writes (code 1 bodies), with the action you did
+      render: text
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Checks
+      options:
+        - label: I ran the redaction script and re-read the result. It contains no password, Wi-Fi key, WPS PIN or session id.
+          required: true

@@ -1,0 +1,127 @@
+"""Setup, entities, writes, error handling."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from unittest.mock import MagicMock
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+
+from custom_components.tplink_plc.const import DOMAIN
+from custom_components.tplink_plc.tddp import CannotConnect, InvalidAuth
+from custom_components.tplink_plc.tddp.protocol import parse_response
+
+from .conftest import B5, MAC, options
+
+WIFI5 = "switch.tl_wpa7617_wi_fi_5_ghz"
+WIFI24 = "switch.tl_wpa7617_wi_fi_2_4_ghz"
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_setup_confirmed_entities_only(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_client: MagicMock,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    await _setup(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(WIFI5).state == STATE_ON
+    assert entity_registry.async_get(WIFI5).unique_id == f"{MAC}_wifi_5ghz"
+    # unconfirmed features are not created by default
+    assert hass.states.get(WIFI24) is None
+    assert not [
+        e
+        for e in er.async_entries_for_config_entry(entity_registry, config_entry.entry_id)
+        if e.domain in ("button", "sensor", "binary_sensor")
+    ]
+    mock_client.async_read_blocks.assert_awaited_with([B5])
+
+
+async def test_experimental_entities(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    mock_client.async_read_code.return_value = parse_response(
+        "00000\r\nid 13|1,0,0\r\nmac a\r\nmac b\r\nmac c\r\n"
+    )
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, options=options(experimental=True))
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(WIFI24).state == STATE_ON
+    assert hass.states.get("sensor.tl_wpa7617_connected_devices").state == "3"
+    # reboot button exists but is disabled by default
+    assert hass.states.get("button.tl_wpa7617_restart") is None
+
+
+async def test_turn_off_writes_only_target_fields(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_client: MagicMock,
+    blocks: dict[str, dict[str, str]],
+) -> None:
+    await _setup(hass, config_entry)
+
+    async def update(block: str, changes: dict[str, str], *, set_if_present: dict[str, str]) -> bool:
+        blocks[block].update(changes)
+        return True
+
+    mock_client.async_update_fields.side_effect = update
+    await hass.services.async_call("switch", "turn_off", {"entity_id": WIFI5}, blocking=True)
+    mock_client.async_update_fields.assert_awaited_once_with(
+        B5, {"bEnable": "0"}, set_if_present={"bSecCheck": "1"}
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(WIFI5).state == STATE_OFF
+
+
+async def test_unreachable_makes_entities_unavailable(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass, config_entry)
+    mock_client.async_read_blocks.side_effect = CannotConnect("down")
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(WIFI5).state == STATE_UNAVAILABLE
+
+
+async def test_invalid_auth_starts_reauth(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass, config_entry)
+    mock_client.async_read_blocks.side_effect = InvalidAuth("nope")
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert [f["context"]["source"] for f in flows] == ["reauth"]
+
+
+async def test_setup_retry_when_unreachable(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    mock_client.async_read_blocks.side_effect = CannotConnect("down")
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    mock_client.async_close.assert_awaited()
+
+
+async def test_unload_closes_client(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock
+) -> None:
+    await _setup(hass, config_entry)
+    assert await hass.config_entries.async_unload(config_entry.entry_id)
+    assert config_entry.state is ConfigEntryState.NOT_LOADED
+    mock_client.async_close.assert_awaited()

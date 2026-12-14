@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+*.egg-info/
+
+# Secrets / raw captures: never commit
+.env
+*.env
+docs/reference/captures/raw/
+captures-raw/
+*.har.raw
+
+# Dev Home Assistant: only the configuration file is versioned
+config/*
+!config/configuration.yaml
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
