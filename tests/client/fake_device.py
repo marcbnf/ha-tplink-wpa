@@ -4,7 +4,8 @@
   failed-attempt counter, key and table; ``id=login_id(...)`` logs in, and that
   id is the session id; 10 failed attempts lock logins (state 1);
 * the session is bound to the TCP connection that logged in;
-* code 2 reads blocks, code 1 replaces a block, codes 13/121 return records;
+* code 2 reads blocks, code 1 replaces a block; the client list (block
+  13|1,0,0) is sent indexed and grouped by field, as the real device sends lists;
 * knobs to drop connections, expire sessions, hang, use chunked encoding...
 """
 
@@ -21,6 +22,7 @@ PASSWORD = "Pa$$ w0rd/é"
 PSK = "MyVerySecretWifiKey"
 KEY = "Kx7Qp2Lm9Zr4Ab8Cd1Ef6Gh3Ij0Kl5Mn"  # 32 chars, like the device
 TABLE = "".join(chr(33 + (i * 7) % 90) for i in range(255))  # 255 chars, like the device
+CLIENTS_BLOCK = "13|1,0,0"
 TOKEN = login_id(PASSWORD, KEY, TABLE)  # session id after a successful login
 
 
@@ -37,8 +39,10 @@ class FakeDevice:
     blocks: dict[str, list[str]] = field(default_factory=default_blocks)
     clients: list[dict[str, str]] = field(
         default_factory=lambda: [
-            {"mac": "AA:BB:CC:00:00:01", "ip": "192.168.0.10"},
-            {"mac": "AA:BB:CC:00:00:02", "ip": "192.168.0.11"},
+            {"mac": "AA-BB-CC-00-00-01", "ip": "192.168.0.10", "online": "1"},
+            {"mac": "AA-BB-CC-00-00-02", "ip": "192.168.0.11", "online": "1"},
+            {"mac": "AA-BB-CC-00-00-03", "ip": "192.168.0.12", "online": "0"},
+            {"mac": "00-00-00-00-00-00", "ip": "", "online": "0"},
         ]
     )
     # knobs
@@ -131,7 +135,9 @@ class FakeDevice:
                 if code == 2:
                     out = ["00000"]
                     for block_id in body.split("#"):
-                        if block_id in self.blocks:
+                        if block_id == CLIENTS_BLOCK:
+                            out += [f"id {block_id}", *self._client_lines()]
+                        elif block_id in self.blocks:
                             out += [f"id {block_id}", *self.blocks[block_id]]
                     await self._send(writer, 200, "\r\n".join(out) + "\r\n")
                 elif code == 1:
@@ -139,11 +145,6 @@ class FakeDevice:
                     rows = [r for r in body.split("\r\n") if r]
                     self.blocks[rows[0].removeprefix("id ")] = rows[1:]
                     await self._send(writer, 200, "00000\r\n")
-                elif code == 13:
-                    out = ["00000", "id 13|1,0,0"]
-                    for client in self.clients:
-                        out += [f"{k} {v}" for k, v in client.items()]
-                    await self._send(writer, 200, "\r\n".join(out) + "\r\n")
                 elif code == 6:
                     self.rebooted = True
                     return
@@ -156,6 +157,10 @@ class FakeDevice:
                     return
         finally:
             writer.close()
+
+    def _client_lines(self) -> list[str]:
+        names = list(dict.fromkeys(k for c in self.clients for k in c))
+        return [f"{n} {i} {c.get(n, '')}" for n in names for i, c in enumerate(self.clients)]
 
     async def _send(self, writer: asyncio.StreamWriter, status: int, body: str) -> None:
         data = body.encode()

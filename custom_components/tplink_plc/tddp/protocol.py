@@ -43,6 +43,9 @@ def _split_line(line: str) -> tuple[str, str]:
     return key, value.strip()
 
 
+_INDEXED_RE = re.compile(r"^(\d+)(?: (.*))?$")
+
+
 @dataclass(slots=True)
 class Block:
     """One ``id ...`` section, keeping raw lines so it can be written back."""
@@ -99,20 +102,32 @@ class Block:
         return Block(self.header, new_lines)
 
     def records(self, *, include_secrets: bool = False) -> list[dict[str, str]]:
-        """Split the section into records: a new record starts when a field repeats.
+        """Split a list-like section into records.
 
-        Used for list-like answers (connected devices, powerline neighbours),
-        whose exact format is still to be confirmed per model.
+        Two layouts are understood:
+
+        * indexed, as the TL-WPA web interface lists are sent: every line is
+          ``<field> <index> <value>`` (``mac 0 AA-BB-...``, ``mac 1 ...``);
+        * plain: a new record starts when a field repeats.
         """
-        records: list[dict[str, str]] = []
-        current: dict[str, str] = {}
-        for key, value in self.items():
-            if key in current:
+        items = list(self.items())
+        indexed = [_INDEXED_RE.match(value) for _, value in items]
+        if items and all(indexed):
+            by_index: dict[int, dict[str, str]] = {}
+            for (key, _), m in zip(items, indexed, strict=True):
+                assert m is not None
+                by_index.setdefault(int(m.group(1)), {}).setdefault(key, m.group(2) or "")
+            records = [by_index[i] for i in sorted(by_index)]
+        else:
+            records = []
+            current: dict[str, str] = {}
+            for key, value in items:
+                if key in current:
+                    records.append(current)
+                    current = {}
+                current[key] = value
+            if current:
                 records.append(current)
-                current = {}
-            current[key] = value
-        if current:
-            records.append(current)
         if include_secrets:
             return records
         return [{k: v for k, v in r.items() if not is_secret_field(k)} for r in records]

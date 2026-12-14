@@ -32,11 +32,24 @@ def test_wpa7617_profile() -> None:
     # everything not seen in a capture stays off unless experimental features are on
     assert not profile.switches["wifi_2_4ghz"].enabled(experimental=False)
     assert profile.switches["wifi_2_4ghz"].enabled(experimental=True)
-    assert not profile.switches["led"].enabled(experimental=True)  # location unknown
+    assert profile.switches["led"].enabled(experimental=True)
+    assert profile.sensors["connected_clients"].enabled(experimental=True)
     assert not profile.buttons["reboot"].enabled(experimental=False)
     assert profile.plc is not None and not profile.plc.enabled(experimental=True)
     assert profile.read_blocks(experimental=False) == ["33|2,1,0"]
-    assert sorted(profile.read_blocks(experimental=True)) == ["32|2,0,0", "33|2,1,0"]
+    assert sorted(profile.read_blocks(experimental=True)) == ["112|1,0,0", "33|1,1,0", "33|2,1,0"]
+
+
+def test_count_skips_offline_and_empty_slots() -> None:
+    spec = load_profiles(PROFILES)["tl-wpa7617"].sensors["connected_clients"]
+    records = [
+        {"mac": "AA-BB-CC-00-00-01", "online": "1"},
+        {"mac": "AA-BB-CC-00-00-02", "online": "0"},
+        {"mac": "00-00-00-00-00-00", "online": "1"},
+        {"mac": "", "online": "1"},
+        {"online": "1"},
+    ]
+    assert spec.count(records) == 1
 
 
 def test_template_is_valid() -> None:
@@ -53,9 +66,11 @@ def test_schema_accepts_profiles(name: str) -> None:
 @pytest.mark.parametrize(
     ("path", "value"),
     [
-        (("sensors", "connected_clients", "code"), 5),  # factory reset
-        (("sensors", "connected_clients", "code"), 0),  # shell
-        (("plc", "code"), 1),  # write
+        (("sensors", "connected_clients", "code"), 13),  # codes are no longer accepted
+        (("plc", "code"), 1),
+        (("sensors", "connected_clients", "id_field"), "cKeyVal"),
+        (("sensors", "connected_clients", "exclude"), {"cPskSecret": "x"}),
+        (("plc", "block"), "121|1,0,0#0|1,0,0"),
         (("switches", "wifi_5ghz", "field"), "cPskSecret"),
         (("switches", "wifi_5ghz", "set_if_present", "on"), {"cPassWD": "x"}),
         (("switches", "wifi_5ghz", "block"), "33|2,1,0#5|0,0,0"),

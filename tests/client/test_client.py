@@ -180,16 +180,19 @@ async def test_update_fields_refusals(client: TddpClient, device: FakeDevice) ->
     assert device.writes == []
 
 
-@pytest.mark.parametrize("code", [0, 1, 3, 4, 5, 6, 7, 9, 10, 11])
+@pytest.mark.parametrize("code", [0, 1, 3, 4, 5, 6, 7, 9, 10, 11, 13, 121])
 async def test_forbidden_codes(client: TddpClient, device: FakeDevice, code: int) -> None:
     with pytest.raises(ForbiddenOperation):
         await client.async_read_code(code)
     assert all(c not in (0, 5) for _, c, _ in device.requests)
 
 
-async def test_read_code_records(client: TddpClient) -> None:
-    resp = await client.async_read_code(13)
-    assert [r["mac"] for r in resp.records()] == ["AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02"]
+async def test_read_records(client: TddpClient) -> None:
+    records = await client.async_read_records("13|1,0,0")
+    assert records is not None
+    assert [r["mac"] for r in records][:3] == ["AA-BB-CC-00-00-01", "AA-BB-CC-00-00-02", "AA-BB-CC-00-00-03"]
+    assert records[2]["online"] == "0"
+    assert await client.async_read_records("99|1,0,0") is None
 
 
 async def test_reboot(client: TddpClient, device: FakeDevice) -> None:

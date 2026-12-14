@@ -31,12 +31,11 @@
     "reboot": {"status": "unconfirmed"}
   },
   "sensors": {
-    "connected_clients": {"status": "unconfirmed", "code": null, "body": ""}
+    "connected_clients": {"status": "unconfirmed", "block": null, "id_field": null, "exclude": {}}
   },
   "plc": {
     "status": "unconfirmed",
-    "code": null,
-    "body": "",
+    "block": null,
     "id_field": null,
     "name_field": null,
     "tx_rate_field": null,

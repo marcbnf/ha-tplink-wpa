@@ -14,7 +14,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.tplink_plc.const import DOMAIN
 from custom_components.tplink_plc.tddp import CannotConnect, InvalidAuth
-from custom_components.tplink_plc.tddp.protocol import parse_response
 
 from .conftest import B5, MAC, options
 
@@ -51,9 +50,13 @@ async def test_setup_confirmed_entities_only(
 async def test_experimental_entities(
     hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock
 ) -> None:
-    mock_client.async_read_code.return_value = parse_response(
-        "00000\r\nid 13|1,0,0\r\nmac a\r\nmac b\r\nmac c\r\n"
-    )
+    mock_client.async_read_records.return_value = [
+        {"mac": "AA-BB-CC-00-00-01", "online": "1"},
+        {"mac": "AA-BB-CC-00-00-02", "online": "1"},
+        {"mac": "AA-BB-CC-00-00-03", "online": "1"},
+        {"mac": "AA-BB-CC-00-00-04", "online": "0"},  # offline
+        {"mac": "00-00-00-00-00-00", "online": "0"},  # empty slot
+    ]
     config_entry.add_to_hass(hass)
     hass.config_entries.async_update_entry(config_entry, options=options(experimental=True))
     assert await hass.config_entries.async_setup(config_entry.entry_id)

@@ -60,10 +60,11 @@ CODE_SHELL: Final = 0
 
 #: Codes the client refuses to send, ever.
 FORBIDDEN_CODES: Final = frozenset({CODE_SHELL, CODE_FACTORY_RESET})
-#: Codes allowed for generic reads (block read, connected devices, powerline info).
+#: Codes allowed for generic reads: only the block read. Every value the web
+#: interface shows is a block read with code 2 (13 is CHGMODE, 121 a block id).
 #: Adding a code here needs a review: other TDDP codes can upload firmware,
 #: restore a configuration or change the password.
-READ_CODES: Final = frozenset({CODE_READ, 13, 121})
+READ_CODES: Final = frozenset({CODE_READ})
 
 DEFAULT_PORT: Final = 80
 DEFAULT_TIMEOUT: Final = 10.0
@@ -218,6 +219,17 @@ class TddpClient:
                 out[block_id] = block.fields()
         return out
 
+    async def async_read_records(self, block_id: str) -> list[dict[str, str]] | None:
+        """Read a list block (connected devices...) as records. Secret fields are dropped.
+
+        None when the block is missing from the answer.
+        """
+        body = read_body((block_id,))
+        async with self._lock:
+            resp = await self._call(CODE_READ, body)
+        block = self._parse_ok(resp, CODE_READ).block(block_id)
+        return None if block is None else block.records()
+
     async def async_read_code(self, code: int, body: str = "") -> TddpResponse:
         """Send a read-only request (code in :data:`READ_CODES`) and parse the answer.
 
@@ -278,7 +290,8 @@ class TddpClient:
         async with self._lock:
             try:
                 await self._ensure_session()
-                await self._http_post(self._path(CODE_REBOOT), "")
+                # Same request as the web interface (modules/index rebootProxy).
+                await self._http_post(self._path(CODE_REBOOT, asyn=1), "")
             except _ConnectionLost:
                 # The device may drop the connection as soon as it reboots.
                 _LOGGER.debug("Connection closed after reboot request")
@@ -295,8 +308,8 @@ class TddpClient:
 
     # --------------------------------------------------------------- internals
 
-    def _path(self, code: int) -> str:
-        return f"/?code={code}&asyn=0&id={self._token}"
+    def _path(self, code: int, *, asyn: int = 0) -> str:
+        return f"/?code={code}&asyn={asyn}&id={self._token}"
 
     def _parse_ok(self, resp: _HttpResponse, code: int) -> TddpResponse:
         if resp.status != 200:

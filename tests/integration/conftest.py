@@ -15,7 +15,7 @@ from custom_components.tplink_plc.const import CONF_PROFILE, DOMAIN
 HOST = "192.168.0.100"
 PASSWORD = "secret-password"
 MAC = "50:c7:bf:12:34:56"
-B24, B5 = "32|2,0,0", "33|2,1,0"
+B24, B5, LED = "33|1,1,0", "33|2,1,0", "112|1,0,0"
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +25,11 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
 
 @pytest.fixture
 def blocks() -> dict[str, dict[str, str]]:
-    return {B24: {"bEnable": "1", "cSsid": "Home"}, B5: {"bEnable": "1", "cSsid": "Home-5G"}}
+    return {
+        B24: {"bEnable": "1", "cSsid": "Home"},
+        B5: {"bEnable": "1", "cSsid": "Home-5G"},
+        LED: {"enable": "1", "ledScheduleEnable": "0", "flag": "0"},
+    }
 
 
 @pytest.fixture
@@ -39,7 +43,7 @@ def mock_client(blocks: dict[str, dict[str, str]]) -> Iterator[MagicMock]:
 
     client.async_read_blocks = AsyncMock(side_effect=read_blocks)
     client.async_update_fields = AsyncMock(return_value=True)
-    client.async_read_code = AsyncMock()
+    client.async_read_records = AsyncMock(return_value=None)
     client.async_connect = AsyncMock()
     client.async_reboot = AsyncMock()
     client.async_close = AsyncMock()

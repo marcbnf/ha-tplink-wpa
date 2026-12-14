@@ -27,9 +27,8 @@ What to look for, in `POST /?code=...` requests:
 | Request | Meaning |
 |---|---|
 | `code=7` | login: **never share it** (the redaction script empties it) |
-| `code=2`, body `33\|2,1,0#...` | read of blocks; the answer lists `id <block>` then `<field> <value>` lines |
+| `code=2`, body `33\|2,1,0#...` | read of blocks; the answer lists `id <block>` then `<field> <value>` lines (lists: `<field> <index> <value>`) |
 | `code=1`, body `id <block>` + fields | write: compare with the previous read to see which fields changed |
-| `code=13`, `code=121`... | other reads (connected devices, powerline information) |
 
 ### 2. Redact
 
@@ -46,8 +45,8 @@ output is already masked:
 
 ```sh
 cd custom_components/tplink_plc
-TPLINK_PASSWORD=... python -m tddp --host 192.168.0.100 read "32|2,0,0" "33|2,1,0"
-TPLINK_PASSWORD=... python -m tddp --host 192.168.0.100 code 13
+python -m tddp --host 192.168.0.100 status   # login attempts left, sends no password
+TPLINK_PASSWORD=... python -m tddp --host 192.168.0.100 read "33|1,1,0" "33|2,1,0" "13|1,0,0"
 ```
 
 ### 3. Write the profile
@@ -62,8 +61,9 @@ Copy `custom_components/tplink_plc/profiles/_template.json` to `<model>.json`
   example `bSecCheck` when turning Wi-Fi off and on);
 - `comment`: free text, say where the information comes from.
 
-Profiles cannot name secret fields, nor use codes other than the read-only codes 2, 13
-and 121. A new read-only code needs a code review: open an issue.
+Profiles cannot name secret fields, and everything is read with code 2 (block read).
+The block ids of a model are in its web interface code: look for `*_DATA_ID` constants
+and `layers` in `modules/*/models.js`.
 
 Check it:
 

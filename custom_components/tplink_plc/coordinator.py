@@ -116,22 +116,23 @@ class TplinkPlcCoordinator(DataUpdateCoordinator[TplinkPlcData]):
 
         # Optional reads: an unexpected answer only blanks the matching entities.
         spec = self.profile.sensors.get("connected_clients")
-        if spec is not None and spec.enabled(exp) and spec.code is not None:
+        if spec is not None and spec.enabled(exp) and spec.block is not None:
             try:
-                resp = await self.client.async_read_code(spec.code, spec.body)
-                data.connected_clients = len(resp.records())
+                records = await self.client.async_read_records(spec.block)
             except UnexpectedResponse as err:
                 _LOGGER.debug("Connected devices not readable: %s", err)
+            else:
+                data.connected_clients = None if records is None else spec.count(records)
 
         plc = self.profile.plc
-        if plc is not None and plc.enabled(exp) and plc.code is not None and plc.id_field:
+        if plc is not None and plc.enabled(exp) and plc.block is not None and plc.id_field:
             try:
-                resp = await self.client.async_read_code(plc.code, plc.body)
+                records = await self.client.async_read_records(plc.block)
             except UnexpectedResponse as err:
                 _LOGGER.debug("Powerline information not readable: %s", err)
             else:
                 data.plc_neighbors = {}
-                for record in resp.records():
+                for record in records or []:
                     if not (neighbor_id := record.get(plc.id_field)):
                         continue
                     data.plc_neighbors[neighbor_id] = PlcNeighbor(

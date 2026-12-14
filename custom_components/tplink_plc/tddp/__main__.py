@@ -4,7 +4,7 @@ Run from ``custom_components/tplink_plc``::
 
     TPLINK_PASSWORD=... python -m tddp --host 192.168.0.100 login
     TPLINK_PASSWORD=... python -m tddp --host 192.168.0.100 read "33|2,1,0" "32|2,0,0"
-    TPLINK_PASSWORD=... python -m tddp --host 192.168.0.100 code 13
+    TPLINK_PASSWORD=... python -m tddp --host 192.168.0.100 read "13|1,0,0"
     python -m tddp profiles
 
 Only reads: nothing is ever written to the device. Secret fields are shown as
@@ -58,9 +58,6 @@ async def _run(args: argparse.Namespace) -> int:
         elif args.command == "read":
             resp = await client.async_read_code(2, read_body(tuple(args.blocks)))
             _print_response(resp, mask_mac)
-        elif args.command == "code":
-            resp = await client.async_read_code(args.code, args.body)
-            _print_response(resp, mask_mac)
     return 0
 
 
@@ -77,9 +74,6 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("login", help="test the password")
     p = sub.add_parser("read", help="read blocks (code 2)")
     p.add_argument("blocks", nargs="+", metavar="BLOCK", help="block id, e.g. '33|2,1,0'")
-    p = sub.add_parser("code", help="read-only request (codes 2, 13, 121)")
-    p.add_argument("code", type=int)
-    p.add_argument("--body", default="")
     sub.add_parser("profiles", help="validate the bundled profiles")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.WARNING)

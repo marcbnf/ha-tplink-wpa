@@ -22,7 +22,6 @@ from pathlib import Path
 import re
 from typing import Any, Final
 
-from .client import READ_CODES
 from .protocol import BLOCK_ID_RE
 from .redact import is_secret_field
 
@@ -81,22 +80,40 @@ class ButtonSpec(Feature):
 
 @dataclass(frozen=True, slots=True)
 class CountSpec(Feature):
-    """A sensor counting the records of a read-only request."""
+    """A sensor counting the records of a list block.
 
-    code: int | None
-    body: str = ""
+    A record counts when ``id_field`` is set (not empty, not an all-zero MAC)
+    and none of its fields equals the value given in ``exclude``.
+    """
+
+    block: str | None
+    id_field: str | None
+    exclude: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
     @property
     def complete(self) -> bool:
-        return self.code is not None
+        return self.block is not None and self.id_field is not None
+
+    def count(self, records: list[dict[str, str]]) -> int:
+        """Number of records that count."""
+        if self.id_field is None:
+            return 0
+        return sum(
+            1
+            for r in records
+            if _real_id(r.get(self.id_field, "")) and not any(r.get(k) == v for k, v in self.exclude.items())
+        )
+
+
+def _real_id(value: str) -> bool:
+    return value.strip("0:-. ") != ""
 
 
 @dataclass(frozen=True, slots=True)
 class PlcSpec(Feature):
-    """Powerline neighbours, from a read-only request returning one record each."""
+    """Powerline neighbours, from a list block with one record each."""
 
-    code: int | None
-    body: str = ""
+    block: str | None
     id_field: str | None = None
     name_field: str | None = None
     tx_rate_field: str | None = None
@@ -105,7 +122,7 @@ class PlcSpec(Feature):
 
     @property
     def complete(self) -> bool:
-        return self.code is not None and self.id_field is not None
+        return self.block is not None and self.id_field is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,16 +224,6 @@ def _field(data: dict[str, Any], key: str, path: str) -> str | None:
     value = _opt_str(data, key, path)
     _expect(value is None or not is_secret_field(value), f"{path}.{key}", "secret fields are not allowed")
     return value
-
-
-def _code(data: dict[str, Any], path: str) -> int | None:
-    code = data.get("code")
-    _expect(
-        code is None or (isinstance(code, int) and code in READ_CODES),
-        f"{path}.code",
-        f"must be null or one of the read-only codes {sorted(READ_CODES)}",
-    )
-    return code
 
 
 def _str_map(data: Any, path: str) -> dict[str, str]:
@@ -331,10 +338,14 @@ def parse_profile(data: Any, source: str = "<profile>") -> ModelProfile:
     raw = _obj(top.get("sensors", {}), f"{source}.sensors", set(SENSOR_KEYS))
     for key, value in raw.items():
         path = f"{source}.sensors.{key}"
-        d = _obj(value, path, _COMMON | {"code", "body"})
-        body = d.get("body", "")
-        _expect(isinstance(body, str), f"{path}.body", "must be a string")
-        sensors[key] = CountSpec(key, _status(d, path), _code(d, path), body)
+        d = _obj(value, path, _COMMON | {"block", "id_field", "exclude"})
+        sensors[key] = CountSpec(
+            key,
+            _status(d, path),
+            _block(d, "block", path),
+            _field(d, "id_field", path),
+            _str_map(d.get("exclude"), f"{path}.exclude"),
+        )
 
     plc: PlcSpec | None = None
     if top.get("plc") is not None:
@@ -342,18 +353,14 @@ def parse_profile(data: Any, source: str = "<profile>") -> ModelProfile:
         d = _obj(
             top["plc"],
             path,
-            _COMMON
-            | {"code", "body", "id_field", "name_field", "tx_rate_field", "rx_rate_field", "rate_unit"},
+            _COMMON | {"block", "id_field", "name_field", "tx_rate_field", "rx_rate_field", "rate_unit"},
         )
         unit = d.get("rate_unit", "Mbit/s")
         _expect(unit in ("Mbit/s", "kbit/s"), f"{path}.rate_unit", "must be 'Mbit/s' or 'kbit/s'")
-        body = d.get("body", "")
-        _expect(isinstance(body, str), f"{path}.body", "must be a string")
         plc = PlcSpec(
             "plc",
             _status(d, path),
-            _code(d, path),
-            body,
+            _block(d, "block", path),
             _field(d, "id_field", path),
             _field(d, "name_field", path),
             _field(d, "tx_rate_field", path),

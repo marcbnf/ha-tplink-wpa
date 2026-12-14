@@ -13,22 +13,25 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.tplink_plc.const import PROFILES_DIR
 from custom_components.tplink_plc.diagnostics import async_get_config_entry_diagnostics
 from custom_components.tplink_plc.tddp.profile import parse_profile
-from custom_components.tplink_plc.tddp.protocol import parse_response
 
 from .conftest import HOST, MAC, PASSWORD
 
-PLC_ANSWER = (
-    "00000\r\nid 121|1,0,0\r\n"
-    "cMac AA:BB:CC:00:00:01\r\ncName Living\r\nuTx 512\r\nuRx 480\r\n"
-    "cMac AA:BB:CC:00:00:02\r\ncName Office\r\nuTx 300\r\nuRx 250\r\n"
-)
+PLC_RECORDS = [
+    {"cMac": "AA:BB:CC:00:00:01", "cName": "Living", "uTx": "512", "uRx": "480"},
+    {"cMac": "AA:BB:CC:00:00:02", "cName": "Office", "uTx": "300", "uRx": "250"},
+]
 
 
 @pytest.fixture(autouse=True)
 def plc_profile() -> Iterator[None]:
     data = json.loads((PROFILES_DIR / "tl-wpa7617.json").read_text())
     data["plc"].update(
-        status="captured", id_field="cMac", name_field="cName", tx_rate_field="uTx", rx_rate_field="uRx"
+        status="captured",
+        block="64|1,0,0",
+        id_field="cMac",
+        name_field="cName",
+        tx_rate_field="uTx",
+        rx_rate_field="uRx",
     )
     profile = parse_profile(data)
     with patch(
@@ -40,7 +43,7 @@ def plc_profile() -> Iterator[None]:
 async def test_plc_sensors(
     hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock
 ) -> None:
-    mock_client.async_read_code.return_value = parse_response(PLC_ANSWER)
+    mock_client.async_read_records.return_value = PLC_RECORDS
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
@@ -55,7 +58,7 @@ async def test_plc_sensors(
 async def test_diagnostics_redacted(
     hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock
 ) -> None:
-    mock_client.async_read_code.return_value = parse_response(PLC_ANSWER)
+    mock_client.async_read_records.return_value = PLC_RECORDS
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()

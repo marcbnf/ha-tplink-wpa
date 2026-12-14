@@ -29,13 +29,13 @@ Each feature in a profile has a status:
 
 | Feature | Status | Notes |
 |---|---|---|
-| Wi-Fi 5 GHz switch | captured | block `33\|2,1,0`, field `bEnable` |
-| Wi-Fi 2.4 GHz switch | **to be confirmed** | block `32\|2,0,0` assumed: the web interface reads it with the 5 GHz block |
-| LED switch | **to be confirmed** | block unknown: not created |
-| Reboot button | **to be confirmed** | code 6; request body to confirm |
-| Connected devices | **to be confirmed** | code 13; answer format to confirm |
-| Powerline neighbours, rates, network status | **to be confirmed** | code 121; field names unknown: not created |
-| Model detection, MAC address, firmware | **to be confirmed** | block unknown: you choose the model by hand during setup |
+| Wi-Fi 5 GHz switch | captured | block `33\|2,1,0`, field `bEnable` (fields seen in a read) |
+| Wi-Fi 2.4 GHz switch | **to be confirmed** | block `33\|1,1,0`, field `bEnable`, from the device's web interface code |
+| LED switch | **to be confirmed** | block `112\|1,0,0`, field `enable`, from the web interface code |
+| Reboot button | **to be confirmed** | code 6, as the web interface sends it |
+| Connected devices | **to be confirmed** | list block `13\|1,0,0` (offline clients not counted); list layout to confirm |
+| Powerline neighbours, rates, network status | **to be confirmed** | the web interface shows none of them: source unknown, not created |
+| Model detection, firmware, hardware version | **to be confirmed** | block `0\|1,0,0` (`modelName`, `softVer`, `hardVer`); until confirmed you choose the model by hand |
 
 Other models: none yet. [Add yours](CONTRIBUTING.md#add-a-model): no code needed.
 
@@ -82,7 +82,7 @@ dialog.
   only kept in memory during the request. It is **never stored**, logged or shown in
   entities or diagnostics.
 - The integration **never** sends a factory reset (code 5) or a shell command (code 0),
-  whatever a profile says, and only reads with codes 2, 13 and 121.
+  whatever a profile says, and only reads with code 2 (block read).
 - The device locks logins for 2 hours after 10 failed attempts. The integration reads the
   attempt counter first and never sends a password when only one attempt is left.
 - Passwords, session tokens, Wi-Fi keys and WPS PINs are never logged.

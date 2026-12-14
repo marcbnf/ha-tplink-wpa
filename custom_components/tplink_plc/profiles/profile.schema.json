@@ -371,21 +371,27 @@
             "comment": {
               "type": "string"
             },
-            "code": {
+            "block": {
               "type": [
-                "integer",
+                "string",
                 "null"
               ],
-              "enum": [
-                null,
-                2,
-                13,
-                121
-              ],
-              "description": "Read-only TDDP code"
+              "pattern": "^\\d+\\|\\d+,\\d+,\\d+$",
+              "description": "List block, e.g. 13|1,0,0"
             },
-            "body": {
-              "type": "string"
+            "id_field": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Field that identifies a record (e.g. mac); empty or all-zero ids are not counted"
+            },
+            "exclude": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Records with one of these field values are not counted (e.g. online: 0)"
             }
           }
         }
@@ -414,21 +420,13 @@
             "comment": {
               "type": "string"
             },
-            "code": {
+            "block": {
               "type": [
-                "integer",
+                "string",
                 "null"
               ],
-              "enum": [
-                null,
-                2,
-                13,
-                121
-              ],
-              "description": "Read-only TDDP code"
-            },
-            "body": {
-              "type": "string"
+              "pattern": "^\\d+\\|\\d+,\\d+,\\d+$",
+              "description": "List block with one record per powerline neighbour"
             },
             "id_field": {
               "type": [

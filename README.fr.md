@@ -29,13 +29,13 @@ La prise en charge est décrite par des **profils de modèle**
 
 | Fonction | Statut | Remarques |
 |---|---|---|
-| Interrupteur Wi-Fi 5 GHz | captured | bloc `33\|2,1,0`, champ `bEnable` |
-| Interrupteur Wi-Fi 2,4 GHz | **à confirmer** | bloc `32\|2,0,0` supposé : l'interface web le relit avec le bloc 5 GHz |
-| Interrupteur des voyants | **à confirmer** | bloc inconnu : non créé |
-| Bouton de redémarrage | **à confirmer** | code 6 ; corps de la requête à confirmer |
-| Appareils connectés | **à confirmer** | code 13 ; format de la réponse à confirmer |
-| Voisins CPL, débits, état du réseau | **à confirmer** | code 121 ; noms des champs inconnus : non créés |
-| Détection du modèle, adresse MAC, firmware | **à confirmer** | bloc inconnu : vous choisissez le modèle à la configuration |
+| Interrupteur Wi-Fi 5 GHz | captured | bloc `33\|2,1,0`, champ `bEnable` (champs vus dans une lecture) |
+| Interrupteur Wi-Fi 2,4 GHz | **à confirmer** | bloc `33\|1,1,0`, champ `bEnable`, d'après le code de l'interface web du boîtier |
+| Interrupteur des voyants | **à confirmer** | bloc `112\|1,0,0`, champ `enable`, d'après le code de l'interface web |
+| Bouton de redémarrage | **à confirmer** | code 6, envoyé comme le fait l'interface web |
+| Appareils connectés | **à confirmer** | bloc liste `13\|1,0,0` (clients hors ligne non comptés) ; format de la liste à confirmer |
+| Voisins CPL, débits, état du réseau | **à confirmer** | l'interface web n'en affiche aucun : source inconnue, non créés |
+| Détection du modèle, firmware, version matérielle | **à confirmer** | bloc `0\|1,0,0` (`modelName`, `softVer`, `hardVer`) ; en attendant, vous choisissez le modèle à la configuration |
 
 Autres modèles : aucun pour l'instant. [Ajoutez le vôtre](CONTRIBUTING.md#add-a-model), sans écrire de code.
 
@@ -82,7 +82,7 @@ demande de **réauthentification**.
   ne reste en mémoire que le temps de la requête. Elle n'est **jamais stockée**, ni
   journalisée, ni exposée dans les entités ou les diagnostics.
 - L'intégration n'envoie **jamais** de réinitialisation usine (code 5) ni de commande
-  shell (code 0), quel que soit le profil, et ne lit qu'avec les codes 2, 13 et 121.
+  shell (code 0), quel que soit le profil, et ne lit qu'avec le code 2 (lecture de blocs).
 - Le boîtier bloque les connexions 2 heures après 10 échecs. L'intégration lit d'abord le
   compteur et n'envoie jamais de mot de passe quand il ne reste qu'un essai.
 - Mots de passe, jetons de session, clés Wi-Fi et codes WPS ne sont jamais journalisés.

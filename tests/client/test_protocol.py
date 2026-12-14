@@ -81,6 +81,24 @@ def test_records() -> None:
     assert resp.records() == [{"mac": "a", "ip": "1"}, {"mac": "b", "ip": "2"}]
 
 
+def test_indexed_records() -> None:
+    """Lists as the TL-WPA7617 sends them: '<field> <index> <value>', grouped by field."""
+    resp = parse_response(
+        "00000\nid 13|1,0,0\n"
+        "mac 0 AA-BB-CC-00-00-01\nmac 1 AA-BB-CC-00-00-02\n"
+        "name 0 Phone of Marc\nname 1\n"
+        "cKeyVal 0 s3cret\ncKeyVal 1\n"
+    )
+    assert resp.records() == [
+        {"mac": "AA-BB-CC-00-00-01", "name": "Phone of Marc"},
+        {"mac": "AA-BB-CC-00-00-02", "name": ""},
+    ]
+
+
+def test_redact_wep_keys() -> None:
+    assert redact_text("cKeyVal 0 s3cret\ncKeyVal 1\n") == "cKeyVal ***\ncKeyVal ***\n"
+
+
 def test_read_body_validates() -> None:
     assert read_body(("32|2,0,0", "33|2,1,0")) == "32|2,0,0#33|2,1,0"
     with pytest.raises(ValueError):
@@ -88,7 +106,18 @@ def test_read_body_validates() -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["cPskSecret", "cPassWD", "cUsrPIN", "bWpsPinEnable", "wepKey1", "cKey", "token"]
+    "name",
+    [
+        "cPskSecret",
+        "cPassWD",
+        "cUsrPIN",
+        "bWpsPinEnable",
+        "wepKey1",
+        "cKey",
+        "token",
+        "cKeyVal",
+        "powerlineKey",
+    ],
 )
 def test_secret_fields(name: str) -> None:
     assert is_secret_field(name)

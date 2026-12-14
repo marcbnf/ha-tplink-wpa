@@ -7,29 +7,31 @@
   "hardware_versions": [],
   "firmware_versions": [],
   "sources": [
-    "Captures of the web interface (5 GHz on/off), not yet run on hardware"
+    "Captures of the web interface (5 GHz on/off)",
+    "The device's own web interface code (modules/*/models.js, js/su/frame.js)",
+    "Block reads on a TL-WPA7617 (33|2,1,0, 32|2,0,0)"
   ],
-  "notes": "Only the 5 GHz switch comes from captures. Everything marked 'unconfirmed' is to be confirmed by a capture (see CONTRIBUTING.md).",
+  "notes": "Block ids come from the web interface code: 0 device, 13 client list, 32 radio, 33 main SSID, 112 LED, 121 powerline. Layers: 1 = 2.4 GHz, 2 = 5 GHz. Everything marked 'unconfirmed' is still to be tested on hardware (see CONTRIBUTING.md).",
   "detect": {
     "status": "unconfirmed",
-    "comment": "To confirm: which block/field holds the model name. Until then the profile is chosen by hand in the setup dialog.",
-    "block": null,
-    "field": null,
+    "comment": "Block 0 (DEVICE_DATA_ID) holds modelName in the web interface code. To confirm with a read.",
+    "block": "0|1,0,0",
+    "field": "modelName",
     "pattern": "TL-WPA7617"
   },
   "device_info": {
     "status": "unconfirmed",
-    "comment": "To confirm: block holding MAC address, model, firmware and hardware versions.",
-    "block": null,
+    "comment": "Block 0 (DEVICE_DATA_ID): modelName, softVer, hardVer in the web interface code. No MAC address in this block. To confirm with a read.",
+    "block": "0|1,0,0",
     "mac_field": null,
-    "model_field": null,
-    "firmware_field": null,
-    "hardware_field": null
+    "model_field": "modelName",
+    "firmware_field": "softVer",
+    "hardware_field": "hardVer"
   },
   "switches": {
     "wifi_5ghz": {
       "status": "captured",
-      "comment": "Block 33|2,1,0, field bEnable. The capture shows bSecCheck 1 when turning off and 0 when turning on.",
+      "comment": "Block 33|2,1,0 (main SSID, 5 GHz), field bEnable. Fields seen in a read. The capture shows bSecCheck 1 when turning off and 0 when turning on.",
       "block": "33|2,1,0",
       "field": "bEnable",
       "on": "1",
@@ -41,8 +43,8 @@
     },
     "wifi_2_4ghz": {
       "status": "unconfirmed",
-      "comment": "To confirm: the web interface reads 32|2,0,0 together with 33|2,1,0 after a write, so 32|2,0,0 is probably the 2.4 GHz radio. Same fields assumed.",
-      "block": "32|2,0,0",
+      "comment": "Block 33|1,1,0 (main SSID, 2.4 GHz), field bEnable, from the web interface code (same model as 5 GHz with layers 1,1,0). To confirm with a read and a write.",
+      "block": "33|1,1,0",
       "field": "bEnable",
       "on": "1",
       "off": "0",
@@ -53,30 +55,36 @@
     },
     "led": {
       "status": "unconfirmed",
-      "comment": "To confirm: LED block and field unknown.",
-      "block": null,
-      "field": null
+      "comment": "Block 112|1,0,0 (LED_DATA_ID), field enable; the web interface also sets flag to 1 when the switch changes. Values to confirm with a read.",
+      "block": "112|1,0,0",
+      "field": "enable",
+      "on": "1",
+      "off": "0",
+      "set_if_present": {
+        "on": {"flag": "1"},
+        "off": {"flag": "1"}
+      }
     }
   },
   "buttons": {
     "reboot": {
       "status": "unconfirmed",
-      "comment": "Code 6 is known to reboot; the request body (empty here) is to confirm."
+      "comment": "Code 6 with asyn=1 and an empty body, as the web interface does (rebootProxy). To test on hardware."
     }
   },
   "sensors": {
     "connected_clients": {
       "status": "unconfirmed",
-      "comment": "Code 13 lists connected devices; answer format to confirm (one record per device assumed).",
-      "code": 13,
-      "body": ""
+      "comment": "Block 13|1,0,0 (STARTTABLE_DATA_ID): list of clients with mac, ip, name, online, type. Clients with online 0 are offline. List layout to confirm with a read.",
+      "block": "13|1,0,0",
+      "id_field": "mac",
+      "exclude": {"online": "0"}
     }
   },
   "plc": {
     "status": "unconfirmed",
-    "comment": "Code 121 returns powerline information; field names to confirm with a capture.",
-    "code": 121,
-    "body": "",
+    "comment": "The web interface shows no powerline rates or neighbours: block 121 (POWERLINE_DATA_ID) only holds this adapter's MAC, network name and key. No source known yet.",
+    "block": null,
     "id_field": null,
     "name_field": null,
     "tx_rate_field": null,
