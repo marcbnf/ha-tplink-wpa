@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from tddp.crypto import js_encode, su_encrypt
+from tddp.crypto import DEFAULT_KEY, DEFAULT_TABLE, js_encode, login_id, su_encrypt
 from tddp.errors import UnexpectedResponse
 from tddp.protocol import parse_response, read_body
 from tddp.redact import is_secret_field, redact_text
@@ -35,6 +35,15 @@ def test_js_encode_like_encode_uri_component() -> None:
     assert js_encode("=/b6ed7!") == "%3D%2Fb6ed7!"
     assert js_encode("é ü/&?") == "%C3%A9%20%C3%BC%2F%26%3F"
     assert js_encode("-_.!~*'()") == "-_.!~*'()"
+
+
+def test_login_id_is_two_step_encrypt() -> None:
+    # doEncrypt (built-in key/table), then the device's key/table (localLoginProxy.auth)
+    assert len(DEFAULT_KEY) == 15 and len(DEFAULT_TABLE) == 255
+    password, key, table = "secret12", "K" * 32, "abcdefghij" * 25 + "klmno"
+    step1 = su_encrypt(password, DEFAULT_KEY, DEFAULT_TABLE)
+    assert login_id(password, key, table) == su_encrypt(key, step1, table)
+    assert su_encrypt("ab", "xyz", "0123456789") == su_encrypt("xyz", "ab", "0123456789")  # symmetric
 
 
 def test_su_encrypt_empty_table() -> None:

@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import CONF_EXPERIMENTAL, DEFAULT_SCAN_INTERVAL, DOMAIN
 from .device import DeviceIdentity, async_read_identity
-from .tddp import CannotConnect, InvalidAuth, TddpClient, TddpError, UnexpectedResponse
+from .tddp import CannotConnect, InvalidAuth, LoginBlocked, TddpClient, TddpError, UnexpectedResponse
 from .tddp.profile import ModelProfile
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,6 +87,13 @@ class TplinkPlcCoordinator(DataUpdateCoordinator[TplinkPlcData]):
             raise self._translate(err) from err
 
     def _translate(self, err: TddpError) -> Exception:
+        if isinstance(err, LoginBlocked):
+            # Not a wrong password: no reauth, retry at the next poll.
+            return UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="login_blocked",
+                translation_placeholders={"reason": str(err)},
+            )
         if isinstance(err, InvalidAuth):
             return ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth")
         if isinstance(err, CannotConnect):

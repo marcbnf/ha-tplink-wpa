@@ -8,8 +8,8 @@ import socket
 
 import pytest
 
-from tddp import CannotConnect, ForbiddenOperation, InvalidAuth, TddpClient, UnexpectedResponse
-from tddp.crypto import js_encode, su_encrypt
+from tddp import CannotConnect, ForbiddenOperation, InvalidAuth, LoginBlocked, TddpClient, UnexpectedResponse
+from tddp.crypto import js_encode, login_id
 
 from .fake_device import KEY, PASSWORD, PSK, TABLE, TOKEN, FakeDevice
 
@@ -43,16 +43,44 @@ async def test_wrong_password(device: FakeDevice) -> None:
             await cli.async_read_blocks([B5])
 
 
-async def test_unexpected_login_answer_is_not_a_wrong_password(
-    device: FakeDevice, caplog: pytest.LogCaptureFixture
+async def test_wrong_password_reports_attempts_left(device: FakeDevice) -> None:
+    async with TddpClient("127.0.0.1", "wrong", port=device.port, timeout=1) as cli:
+        with pytest.raises(InvalidAuth, match="9 attempt"):
+            await cli.async_login()
+    assert device.failed_logins == 1
+
+
+async def test_refuses_last_attempt(device: FakeDevice) -> None:
+    device.failed_logins = 9  # one attempt left: a mistake would lock the device for 2 hours
+    async with TddpClient("127.0.0.1", PASSWORD, port=device.port, timeout=1) as cli:
+        with pytest.raises(LoginBlocked, match="1 login attempt"):
+            await cli.async_login()
+    assert device.failed_logins == 9
+    assert [code for _, code, _ in device.requests] == [7]  # only the challenge was sent
+
+
+async def test_locked_device(device: FakeDevice) -> None:
+    device.failed_logins = 10
+    async with TddpClient("127.0.0.1", PASSWORD, port=device.port, timeout=1) as cli:
+        with pytest.raises(LoginBlocked, match="locked"):
+            await cli.async_login()
+
+
+async def test_successful_login_resets_counter(client: TddpClient, device: FakeDevice) -> None:
+    device.failed_logins = 7
+    await client.async_login()
+    assert device.failed_logins == 0
+
+
+async def test_login_debug_log_shows_shape_only(
+    client: TddpClient, device: FakeDevice, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    device.login_answer = TOKEN + "\r\n"  # one line only
-    async with TddpClient("127.0.0.1", PASSWORD, port=device.port, timeout=1) as cli:
-        with pytest.raises(UnexpectedResponse, match="1 line"):
-            await cli.async_login()
-    assert "Login answer: HTTP 200, 1 line(s) of length [9]" in caplog.text
-    assert TOKEN not in caplog.text and KEY not in caplog.text
+    await client.async_login()
+    assert (
+        "Login challenge: HTTP 401, lines ['00007', '00003', '00000', '<32 chars>', '<255 chars>'"
+        in caplog.text
+    )
 
 
 async def test_unreachable() -> None:
@@ -197,6 +225,13 @@ async def test_no_secret_in_logs(
         js_encode(TOKEN),
         KEY,
         TABLE,
-        js_encode(su_encrypt(KEY, PASSWORD, TABLE)),
+        js_encode(login_id(PASSWORD, KEY, TABLE)),
     ):
         assert secret not in text  # ...but no secret
+
+
+async def test_login_status_sends_no_password(client: TddpClient, device: FakeDevice) -> None:
+    device.failed_logins = 7
+    assert await client.async_login_status() == (3, 7, 3)
+    assert [code for _, code, _ in device.requests] == [7]
+    assert device.failed_logins == 7

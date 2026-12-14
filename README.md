@@ -83,6 +83,8 @@ dialog.
   entities or diagnostics.
 - The integration **never** sends a factory reset (code 5) or a shell command (code 0),
   whatever a profile says, and only reads with codes 2, 13 and 121.
+- The device locks logins for 2 hours after 10 failed attempts. The integration reads the
+  attempt counter first and never sends a password when only one attempt is left.
 - Passwords, session tokens, Wi-Fi keys and WPS PINs are never logged.
 
 ## Known limitations

@@ -83,6 +83,8 @@ demande de **réauthentification**.
   journalisée, ni exposée dans les entités ou les diagnostics.
 - L'intégration n'envoie **jamais** de réinitialisation usine (code 5) ni de commande
   shell (code 0), quel que soit le profil, et ne lit qu'avec les codes 2, 13 et 121.
+- Le boîtier bloque les connexions 2 heures après 10 échecs. L'intégration lit d'abord le
+  compteur et n'envoie jamais de mot de passe quand il ne reste qu'un essai.
 - Mots de passe, jetons de session, clés Wi-Fi et codes WPS ne sont jamais journalisés.
 
 ## Limites connues

@@ -1,7 +1,9 @@
 """A fake TDDP device on 127.0.0.1, close enough to the real one to test the client.
 
-* login in two steps (401 challenge, then scrambled password);
-* the session token is bound to the TCP connection that logged in;
+* login as the real web interface: ``id=!`` gets a 401 with error code, state,
+  failed-attempt counter, key and table; ``id=login_id(...)`` logs in, and that
+  id is the session id; 10 failed attempts lock logins (state 1);
+* the session is bound to the TCP connection that logged in;
 * code 2 reads blocks, code 1 replaces a block, codes 13/121 return records;
 * knobs to drop connections, expire sessions, hang, use chunked encoding...
 """
@@ -13,16 +15,13 @@ from dataclasses import dataclass, field
 import itertools
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from tddp.crypto import js_encode, su_encrypt
+from tddp.crypto import login_id
 
 PASSWORD = "Pa$$ w0rd/é"
 PSK = "MyVerySecretWifiKey"
-KEY = "Kx7Qp2Lm9Zr4"
-TABLE = (
-    "RDpbLfCPsJZ7fiv3Ln9PxWcLThvH4Ct8yQ5Mzz9Ur9tGIhNWEi0eJsUBpDJLVMXKOyhVF0"
-    "j3jtCqQjZuYaM2HkOnVBOv8GVPNw2xBmRk8WAcpWs3w"
-)
-TOKEN = "t0k/en+=9"
+KEY = "Kx7Qp2Lm9Zr4Ab8Cd1Ef6Gh3Ij0Kl5Mn"  # 32 chars, like the device
+TABLE = "".join(chr(33 + (i * 7) % 90) for i in range(255))  # 255 chars, like the device
+TOKEN = login_id(PASSWORD, KEY, TABLE)  # session id after a successful login
 
 
 def default_blocks() -> dict[str, list[str]]:
@@ -48,7 +47,7 @@ class FakeDevice:
     hang: bool = False  # never answer
     chunked: bool = False
     close_after_response: bool = False
-    login_answer: str | None = None  # override the body of a successful login
+    failed_logins: int = 0  # failed-attempt counter of the device
     # observations
     connections: int = 0
     logins: int = 0
@@ -106,14 +105,23 @@ class FakeDevice:
                     self.drop_next -= 1
                     return
                 if code == 7:
-                    if raw_id == "!":
-                        await self._send(writer, 401, f"{KEY}\r\n{TABLE}\r\n")
-                    elif raw_id == js_encode(su_encrypt(KEY, self.password, TABLE)):
+                    state = 1 if self.failed_logins >= 10 else 3
+                    challenge = f"00007\r\n{state:05d}\r\n{self.failed_logins:05d}\r\n{KEY}\r\n{TABLE}\r\n"
+                    if raw_id == "!" or state == 1:
+                        await self._send(writer, 401, challenge + "00000\r\n")
+                    elif unquote(raw_id) == login_id(self.password, KEY, TABLE):
                         token = TOKEN
                         self.logins += 1
-                        await self._send(writer, 200, self.login_answer or f"00000\r\n{TOKEN}\r\n")
+                        self.failed_logins = 0
+                        await self._send(writer, 200, "00000\r\n")
                     else:
-                        await self._send(writer, 403, "00001\r\n")
+                        self.failed_logins += 1
+                        state = 1 if self.failed_logins >= 10 else 3
+                        await self._send(
+                            writer,
+                            401,
+                            f"00007\r\n{state:05d}\r\n{self.failed_logins:05d}\r\n{KEY}\r\n{TABLE}\r\n",
+                        )
                     continue
                 if token is None or unquote(raw_id) != token or self.expire_next:
                     self.expire_next = False

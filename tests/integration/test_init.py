@@ -125,3 +125,17 @@ async def test_unload_closes_client(
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert config_entry.state is ConfigEntryState.NOT_LOADED
     mock_client.async_close.assert_awaited()
+
+
+async def test_login_blocked_does_not_start_reauth(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    from custom_components.tplink_plc.tddp import LoginBlocked
+
+    await _setup(hass, config_entry)
+    mock_client.async_read_blocks.side_effect = LoginBlocked("locked")
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(WIFI5).state == STATE_UNAVAILABLE
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)

@@ -38,7 +38,7 @@ from .const import (
 )
 from .coordinator import TplinkPlcConfigEntry
 from .device import DeviceIdentity, ProbeResult, async_get_profiles, async_probe
-from .tddp import CannotConnect, InvalidAuth, UnexpectedResponse
+from .tddp import CannotConnect, InvalidAuth, LoginBlocked, UnexpectedResponse
 from .tddp.profile import ModelProfile
 
 _LOGGER = logging.getLogger(__name__)
@@ -90,6 +90,9 @@ class TplinkPlcConfigFlow(ConfigFlow, domain=DOMAIN):
             return await async_probe(self.hass, host, password, profile_id), {}
         except CannotConnect:
             error = "cannot_connect"
+        except LoginBlocked as err:
+            _LOGGER.warning("Login to %s not attempted or refused: %s", host, err)
+            error = "login_blocked"
         except InvalidAuth:
             error = "invalid_auth"
         except UnexpectedResponse as err:

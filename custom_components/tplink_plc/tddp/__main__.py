@@ -44,6 +44,11 @@ def _print_response(resp: TddpResponse, mask_mac: bool) -> None:
 
 
 async def _run(args: argparse.Namespace) -> int:
+    if args.command == "status":
+        async with TddpClient(args.host, "", port=args.port) as client:
+            state, failed, left = await client.async_login_status()
+        print(f"login state {state}, failed attempts {failed}, attempts left {left}")
+        return 0
     password = os.environ.get("TPLINK_PASSWORD") or getpass.getpass("Device password: ")
     mask_mac = not args.show_mac
     async with TddpClient(args.host, password, port=args.port) as client:
@@ -68,6 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--show-mac", action="store_true", help="do not mask MAC addresses")
     parser.add_argument("--debug", action="store_true", help="debug logs (secrets masked)")
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("status", help="login attempts left (sends no password)")
     sub.add_parser("login", help="test the password")
     p = sub.add_parser("read", help="read blocks (code 2)")
     p.add_argument("blocks", nargs="+", metavar="BLOCK", help="block id, e.g. '33|2,1,0'")

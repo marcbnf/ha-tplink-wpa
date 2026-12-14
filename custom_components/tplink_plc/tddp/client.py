@@ -1,9 +1,13 @@
 """Asynchronous TDDP client: one persistent TCP connection, serialized requests.
 
-The device ties the web session to the TCP connection that logged in, so the
-client keeps a single HTTP/1.1 keep-alive connection open and sends every
-request on it, one at a time (``asyncio.Lock``): these devices are slow and
-easily upset by parallel requests.
+The client keeps a single HTTP/1.1 keep-alive connection open, logs in once
+and sends every request on it with the session id, one at a time
+(``asyncio.Lock``): these devices are slow and easily upset by parallel
+requests. A new connection always starts with a new login.
+
+The device locks logins for 2 hours after 10 failed attempts: the client reads
+the attempt counter of the login challenge and refuses to send a password when
+only one attempt is left (:class:`LoginBlocked`).
 
 Recovery policy, per request:
 
@@ -32,11 +36,12 @@ import logging
 from types import TracebackType
 from typing import Final, Self
 
-from .crypto import js_encode, su_encrypt
+from .crypto import js_encode, login_id
 from .errors import (
     CannotConnect,
     ForbiddenOperation,
     InvalidAuth,
+    LoginBlocked,
     TddpError,
     UnexpectedResponse,
 )
@@ -63,7 +68,13 @@ READ_CODES: Final = frozenset({CODE_READ, 13, 121})
 DEFAULT_PORT: Final = 80
 DEFAULT_TIMEOUT: Final = 10.0
 MAX_BODY: Final = 1024 * 1024
-USER_AGENT: Final = "Mozilla/5.0 (compatible; ha-tplink-plc)"
+USER_AGENT: Final = "Mozilla/5.0 (compatible; ha-tplink-wpa)"
+
+# Login states sent after the error code of a 401 answer (modules/login/localLogin).
+LOGIN_SESSIONS_FULL: Final = 0
+LOGIN_LOCKED: Final = 1
+LOGIN_ATTEMPTS: Final = (3, 5)  # the next field counts failed attempts
+MAX_LOGIN_ATTEMPTS: Final = 10  # then the device locks logins for 2 hours
 
 
 class _ConnectionLost(Exception):
@@ -82,16 +93,46 @@ def _non_empty_lines(body: str) -> list[str]:
 
 
 def _shape(resp: _HttpResponse, lines: list[str]) -> str:
-    """Describe an answer without its contents (login answers hold secrets).
+    """Describe an answer without its contents (login answers hold the key and table).
 
-    Only line lengths are given, plus the first line when it is a numeric
-    status code (e.g. 00000), which is not secret.
+    Short numeric lines (status codes, counters) are shown, other lines only
+    by their length.
     """
-    code = f", code {lines[0]}" if lines and lines[0].isdigit() and len(lines[0]) <= 6 else ""
-    return (
-        f"HTTP {resp.status}, {len(lines)} line(s) of length {[len(line) for line in lines][:5]}"
-        f"{code}, keep-alive {resp.keep_alive}"
-    )
+    shown = [line if line.isdigit() and len(line) <= 6 else f"<{len(line)} chars>" for line in lines[:6]]
+    return f"HTTP {resp.status}, lines {shown}, keep-alive {resp.keep_alive}"
+
+
+@dataclass(slots=True)
+class _AuthInfo:
+    """Fields of a 401 login answer: error code, state, counter, key, table."""
+
+    state: int | None
+    count: int | None
+    key: str | None
+    table: str | None
+
+    @classmethod
+    def parse(cls, lines: list[str]) -> _AuthInfo:
+        def num(i: int) -> int | None:
+            return int(lines[i]) if len(lines) > i and lines[i].isdigit() else None
+
+        key = lines[3] if len(lines) > 4 else None
+        table = lines[4] if len(lines) > 4 else None
+        return cls(num(1), num(2), key or None, table or None)
+
+    @property
+    def remaining(self) -> int | None:
+        """Login attempts left before the lock, when the device says it."""
+        if self.state in LOGIN_ATTEMPTS and self.count is not None:
+            return max(MAX_LOGIN_ATTEMPTS - self.count, 0)
+        return None
+
+    def blocked_reason(self) -> str | None:
+        if self.state == LOGIN_LOCKED:
+            return "logins are locked after too many failed attempts (up to 2 hours)"
+        if self.state == LOGIN_SESSIONS_FULL:
+            return "the device has too many open sessions"
+        return None
 
 
 class TddpClient:
@@ -137,6 +178,23 @@ class TddpClient:
         async with self._lock:
             await self._close_transport()
             await self._ensure_session()
+
+    async def async_login_status(self) -> tuple[int | None, int | None, int | None]:
+        """Ask for a login challenge only (no password sent).
+
+        Return (state, failed attempts, attempts left), each None when unknown.
+        """
+        async with self._lock:
+            await self._close_transport()
+            await self._connect()
+            try:
+                resp = await self._http_post(f"/?code={CODE_LOGIN}&asyn=0&id=!", "")
+            except _ConnectionLost as err:
+                raise CannotConnect(f"connection to {self._host} lost: {err}") from err
+            finally:
+                await self._close_transport()
+        info = _AuthInfo.parse(_non_empty_lines(resp.body))
+        return info.state, info.count, info.remaining
 
     async def async_connect(self) -> None:
         """Make sure a session is open (reuses the current one if any)."""
@@ -297,28 +355,48 @@ class TddpClient:
         _LOGGER.debug("Connected to %s:%s", self._host, self._port)
 
     async def _login(self) -> None:
-        """Two-step login on the current connection (code 7). Never logs contents."""
+        """Log in (code 7) as the web interface does. Never logs the key, table or ids.
+
+        1. ``id=!`` gets a 401 answer: error code, state, counter, key, table;
+        2. ``id=<login_id(password, key, table)>``: 200 on success, and that id
+           is then the session id of every request.
+        """
         resp = await self._http_post(f"/?code={CODE_LOGIN}&asyn=0&id=!", "")
         lines = _non_empty_lines(resp.body)
         _LOGGER.debug("Login challenge: %s", _shape(resp, lines))
-        if resp.status != 401 or len(lines) < 2 or not lines[1]:
+        if resp.status != 401 or not lines:
             raise UnexpectedResponse(f"unexpected login challenge: {_shape(resp, lines)}")
+        info = _AuthInfo.parse(lines)
+        if reason := info.blocked_reason():
+            raise LoginBlocked(reason)
+        if info.key is None or info.table is None:
+            raise UnexpectedResponse(f"login challenge without key: {_shape(resp, lines)}")
+        if info.remaining is not None and info.remaining <= 1:
+            raise LoginBlocked(
+                f"only {info.remaining} login attempt(s) left before the device locks logins "
+                "for 2 hours: log in once from the web interface to reset the counter"
+            )
         if not resp.keep_alive:
             raise UnexpectedResponse("device closed the connection during login")
-        encoded = js_encode(su_encrypt(lines[0], self._password, lines[1]))
-        resp = await self._http_post(f"/?code={CODE_LOGIN}&asyn=0&id={encoded}", "")
+
+        token = js_encode(login_id(self._password, info.key, info.table))
+        resp = await self._http_post(f"/?code={CODE_LOGIN}&asyn=0&id={token}", "")
         lines = _non_empty_lines(resp.body)
         _LOGGER.debug("Login answer: %s", _shape(resp, lines))
-        if resp.status in (401, 403):
+        if resp.status == 401:
+            answer = _AuthInfo.parse(lines)
+            if reason := answer.blocked_reason():
+                raise LoginBlocked(reason)
+            left = f" ({answer.remaining} attempt(s) left)" if answer.remaining is not None else ""
+            raise InvalidAuth(f"the device rejected the password{left}")
+        if resp.status == 403:
             raise InvalidAuth("the device rejected the password")
-        if resp.status != 200 or len(lines) < 2:
-            # Not a clear refusal: report the shape instead of blaming the password.
+        if resp.status != 200:
             raise UnexpectedResponse(f"unexpected login answer: {_shape(resp, lines)}")
-        self._token = js_encode(lines[1])
+        # If the device closed the connection, the next request reconnects
+        # and logs in again (a correct password does not count as an attempt).
+        self._token = token
         _LOGGER.debug("Logged in to %s", self._host)
-        if not resp.keep_alive:
-            # The session is bound to this connection: it cannot survive.
-            raise UnexpectedResponse("device closed the connection after login")
 
     async def _http_post(self, path: str, body: str) -> _HttpResponse:
         """One HTTP/1.1 POST on the persistent connection."""

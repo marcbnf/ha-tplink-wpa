@@ -40,7 +40,8 @@
       "cannot_connect": "Impossible de joindre le boîtier. Vérifiez l'adresse et que l'interface web répond sur le port 80.",
       "invalid_auth": "Le boîtier a refusé le mot de passe.",
       "unexpected_response": "Le boîtier a répondu de façon inattendue. Ce modèle ou ce firmware n'est peut-être pas encore pris en charge.",
-      "unknown": "Erreur inattendue, consultez les journaux."
+      "unknown": "Erreur inattendue, consultez les journaux.",
+      "login_blocked": "Le boîtier n'accepte pas de connexion pour l'instant : il les bloque 2 heures après 10 échecs, et l'intégration s'arrête avant le dernier essai. Connectez-vous une fois depuis l'interface web (ou patientez), puis réessayez."
     },
     "abort": {
       "already_configured": "Ce boîtier est déjà configuré.",
@@ -113,6 +114,9 @@
     },
     "unknown_profile": {
       "message": "Profil de modèle {profile} introuvable. Réinstallez l'intégration ou supprimez puis ajoutez à nouveau le boîtier."
+    },
+    "login_blocked": {
+      "message": "Le boîtier n'accepte pas de connexion pour l'instant : {reason}."
     }
   }
 }

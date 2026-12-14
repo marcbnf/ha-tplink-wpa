@@ -40,7 +40,8 @@
       "cannot_connect": "Cannot connect to the device. Check the address and that the web interface answers on port 80.",
       "invalid_auth": "The device rejected the password.",
       "unexpected_response": "The device answered in an unexpected way. This model or firmware may not be supported yet.",
-      "unknown": "Unexpected error, see the logs."
+      "unknown": "Unexpected error, see the logs.",
+      "login_blocked": "The device does not accept logins for now: it locks them for 2 hours after 10 failed attempts, and the integration stops before the last one. Log in once from the web interface (or wait), then try again."
     },
     "abort": {
       "already_configured": "This device is already configured.",
@@ -113,6 +114,9 @@
     },
     "unknown_profile": {
       "message": "Model profile {profile} not found. Reinstall the integration or remove and add the device again."
+    },
+    "login_blocked": {
+      "message": "The device does not accept logins for now: {reason}."
     }
   }
 }

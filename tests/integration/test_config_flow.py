@@ -144,3 +144,12 @@ async def test_options(hass: HomeAssistant, config_entry: MockConfigEntry, mock_
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options == {"scan_interval": 120, "experimental": True}
+
+
+async def test_user_flow_login_blocked(hass: HomeAssistant, probe: AsyncMock) -> None:
+    from custom_components.tplink_plc.tddp import LoginBlocked
+
+    probe.side_effect = LoginBlocked("only 1 login attempt(s) left")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "login_blocked"}

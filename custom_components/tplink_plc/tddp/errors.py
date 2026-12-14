@@ -13,6 +13,14 @@ class InvalidAuth(TddpError):
     """The device rejected the password."""
 
 
+class LoginBlocked(TddpError):
+    """The device refuses logins for now (locked after failed attempts, sessions full...).
+
+    Raised before sending the password when only one attempt is left, so the
+    client never triggers the device's 2-hour lock itself.
+    """
+
+
 class UnexpectedResponse(TddpError):
     """The device answered something the client does not understand."""
 
