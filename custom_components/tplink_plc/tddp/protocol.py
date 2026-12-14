@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 import re
+from urllib.parse import unquote
 
 from .errors import UnexpectedResponse
 from .redact import is_secret_field
@@ -67,12 +68,16 @@ class Block:
                 yield _split_line(line)
 
     def fields(self, *, include_secrets: bool = False) -> dict[str, str]:
-        """Fields as a dict (first occurrence wins). Secrets are dropped by default."""
+        """Fields as a dict (first occurrence wins). Secrets are dropped by default.
+
+        Values are URL-decoded, as the web interface shows them
+        (``1.0.10%20Build`` -> ``1.0.10 Build``). Writes use the raw lines.
+        """
         out: dict[str, str] = {}
         for key, value in self.items():
             if key in out or (not include_secrets and is_secret_field(key)):
                 continue
-            out[key] = value
+            out[key] = unquote(value)
         return out
 
     def count(self, name: str) -> int:
@@ -116,7 +121,7 @@ class Block:
             by_index: dict[int, dict[str, str]] = {}
             for (key, _), m in zip(items, indexed, strict=True):
                 assert m is not None
-                by_index.setdefault(int(m.group(1)), {}).setdefault(key, m.group(2) or "")
+                by_index.setdefault(int(m.group(1)), {}).setdefault(key, unquote(m.group(2) or ""))
             records = [by_index[i] for i in sorted(by_index)]
         else:
             records = []
@@ -125,7 +130,7 @@ class Block:
                 if key in current:
                     records.append(current)
                     current = {}
-                current[key] = value
+                current[key] = unquote(value)
             if current:
                 records.append(current)
         if include_secrets:

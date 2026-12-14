@@ -48,6 +48,15 @@ async def test_user_flow_detected(hass: HomeAssistant, probe: AsyncMock) -> None
     assert result["result"].unique_id == MAC
 
 
+async def test_user_flow_serial_as_unique_id(hass: HomeAssistant, probe: AsyncMock) -> None:
+    """Without a MAC address, the device id (deviceId on the TL-WPA7617) is the unique id."""
+    probe.return_value = ProbeResult(PROFILE, DeviceIdentity(serial="0123456789AB"))
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == "0123456789ab"
+
+
 async def test_user_flow_manual_profile(hass: HomeAssistant, probe: AsyncMock) -> None:
     probe.side_effect = [ProbeResult(None, DeviceIdentity()), ProbeResult(PROFILE, DeviceIdentity())]
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})

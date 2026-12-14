@@ -29,15 +29,15 @@ def test_wpa7617_profile() -> None:
     wifi5 = profile.switches["wifi_5ghz"]
     assert (wifi5.block, wifi5.field, wifi5.status) == ("33|2,1,0", "bEnable", "captured")
     assert wifi5.enabled(experimental=False)
-    # everything not seen in a capture stays off unless experimental features are on
-    assert not profile.switches["wifi_2_4ghz"].enabled(experimental=False)
-    assert profile.switches["wifi_2_4ghz"].enabled(experimental=True)
-    assert profile.switches["led"].enabled(experimental=True)
-    assert profile.sensors["connected_clients"].enabled(experimental=True)
+    assert profile.switches["wifi_2_4ghz"].enabled(experimental=False)
+    assert profile.switches["led"].enabled(experimental=False)
+    assert profile.sensors["connected_clients"].enabled(experimental=False)
+    assert profile.device_info.serial_field == "deviceId"
+    # not tested on hardware: off unless experimental features are on
     assert not profile.buttons["reboot"].enabled(experimental=False)
-    assert profile.plc is not None and not profile.plc.enabled(experimental=True)
-    assert profile.read_blocks(experimental=False) == ["33|2,1,0"]
-    assert sorted(profile.read_blocks(experimental=True)) == ["112|1,0,0", "33|1,1,0", "33|2,1,0"]
+    assert profile.buttons["reboot"].enabled(experimental=True)
+    assert profile.plc is not None and not profile.plc.enabled(experimental=True)  # location unknown
+    assert sorted(profile.read_blocks(experimental=False)) == ["112|1,0,0", "33|1,1,0", "33|2,1,0"]
 
 
 def test_count_skips_offline_and_empty_slots() -> None:

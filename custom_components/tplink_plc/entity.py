@@ -33,7 +33,7 @@ class TplinkPlcEntity(CoordinatorEntity[TplinkPlcCoordinator]):
         key = device_key(coordinator)
         self._attr_unique_id = f"{key}_{unique_suffix or description.key}"
         identity = coordinator.identity
-        mac = identity.mac or coordinator.config_entry.unique_id
+        mac = identity.mac
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, key)},
             name=coordinator.profile.model,
@@ -42,5 +42,6 @@ class TplinkPlcEntity(CoordinatorEntity[TplinkPlcCoordinator]):
             model=identity.model or coordinator.profile.model,
             sw_version=identity.firmware,
             hw_version=identity.hardware,
+            serial_number=identity.serial,
             configuration_url=f"http://{coordinator.config_entry.data[CONF_HOST]}",
         )

@@ -150,8 +150,8 @@ class TplinkPlcConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_create(self, profile: ModelProfile) -> ConfigFlowResult:
-        if self._identity.mac:
-            await self.async_set_unique_id(self._identity.mac)
+        if self._identity.unique_id:
+            await self.async_set_unique_id(self._identity.unique_id)
             self._abort_if_unique_id_configured(updates={CONF_HOST: self._host})
         return self.async_create_entry(
             title=f"{profile.model} ({self._host})",
@@ -159,9 +159,9 @@ class TplinkPlcConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_check_same_device(self, entry: TplinkPlcConfigEntry, identity: DeviceIdentity) -> None:
-        """Abort if the device answering is not the one of the entry (when the MAC is known)."""
-        if identity.mac and entry.unique_id:
-            await self.async_set_unique_id(identity.mac)
+        """Abort if the device answering is not the one of the entry (when its id is known)."""
+        if identity.unique_id and entry.unique_id:
+            await self.async_set_unique_id(identity.unique_id)
             self._abort_if_unique_id_mismatch(reason="wrong_device")
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:

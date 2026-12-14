@@ -25,6 +25,12 @@ class DeviceIdentity:
     model: str | None = None
     firmware: str | None = None
     hardware: str | None = None
+    serial: str | None = None
+
+    @property
+    def unique_id(self) -> str | None:
+        """Stable id of the device: MAC address, else serial number."""
+        return self.mac or (self.serial.lower() if self.serial else None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +84,7 @@ async def async_read_identity(client: TddpClient, profile: ModelProfile) -> Devi
         model=get(spec.model_field),
         firmware=get(spec.firmware_field),
         hardware=get(spec.hardware_field),
+        serial=get(spec.serial_field),
     )
 
 

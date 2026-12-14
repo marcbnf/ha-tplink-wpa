@@ -144,7 +144,7 @@ class DetectSpec:
 
 @dataclass(frozen=True, slots=True)
 class DeviceInfoSpec:
-    """Where to read MAC address, model, firmware and hardware versions."""
+    """Where to read MAC address, serial number, model, firmware and hardware versions."""
 
     status: str
     block: str | None
@@ -152,6 +152,7 @@ class DeviceInfoSpec:
     model_field: str | None = None
     firmware_field: str | None = None
     hardware_field: str | None = None
+    serial_field: str | None = None
 
     @property
     def complete(self) -> bool:
@@ -293,7 +294,7 @@ def parse_profile(data: Any, source: str = "<profile>") -> ModelProfile:
     d = _obj(
         top["device_info"],
         path,
-        _COMMON | {"block", "mac_field", "model_field", "firmware_field", "hardware_field"},
+        _COMMON | {"block", "mac_field", "model_field", "firmware_field", "hardware_field", "serial_field"},
     )
     device_info = DeviceInfoSpec(
         _status(d, path),
@@ -302,6 +303,7 @@ def parse_profile(data: Any, source: str = "<profile>") -> ModelProfile:
         _field(d, "model_field", path),
         _field(d, "firmware_field", path),
         _field(d, "hardware_field", path),
+        _field(d, "serial_field", path),
     )
 
     switches: dict[str, SwitchSpec] = {}

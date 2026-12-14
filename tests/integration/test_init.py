@@ -15,7 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.tplink_plc.const import DOMAIN
 from custom_components.tplink_plc.tddp import CannotConnect, InvalidAuth
 
-from .conftest import B5, MAC, options
+from .conftest import B5, B24, LED, MAC, options
 
 WIFI5 = "switch.tl_wpa7617_wi_fi_5_ghz"
 WIFI24 = "switch.tl_wpa7617_wi_fi_2_4_ghz"
@@ -37,14 +37,16 @@ async def test_setup_confirmed_entities_only(
     assert config_entry.state is ConfigEntryState.LOADED
     assert hass.states.get(WIFI5).state == STATE_ON
     assert entity_registry.async_get(WIFI5).unique_id == f"{MAC}_wifi_5ghz"
-    # unconfirmed features are not created by default
-    assert hass.states.get(WIFI24) is None
+    assert hass.states.get(WIFI24).state == STATE_ON
+    assert hass.states.get("switch.tl_wpa7617_leds").state == STATE_ON
+    # unconfirmed features (reboot) and features without a location (powerline) are not created
     assert not [
         e
         for e in er.async_entries_for_config_entry(entity_registry, config_entry.entry_id)
-        if e.domain in ("button", "sensor", "binary_sensor")
+        if e.domain in ("button", "binary_sensor")
     ]
-    mock_client.async_read_blocks.assert_awaited_with([B5])
+    mock_client.async_read_blocks.assert_awaited_with([B5, B24, LED])
+    mock_client.async_read_records.assert_awaited_with("13|1,0,0")
 
 
 async def test_experimental_entities(

@@ -140,6 +140,13 @@
             "string",
             "null"
           ]
+        },
+        "serial_field": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Field with a stable device id (serial number), used as unique id when there is no MAC address"
         }
       }
     },

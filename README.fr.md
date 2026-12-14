@@ -29,13 +29,16 @@ La prise en charge est décrite par des **profils de modèle**
 
 | Fonction | Statut | Remarques |
 |---|---|---|
-| Interrupteur Wi-Fi 5 GHz | captured | bloc `33\|2,1,0`, champ `bEnable` (champs vus dans une lecture) |
-| Interrupteur Wi-Fi 2,4 GHz | **à confirmer** | bloc `33\|1,1,0`, champ `bEnable`, d'après le code de l'interface web du boîtier |
-| Interrupteur des voyants | **à confirmer** | bloc `112\|1,0,0`, champ `enable`, d'après le code de l'interface web |
-| Bouton de redémarrage | **à confirmer** | code 6, envoyé comme le fait l'interface web |
-| Appareils connectés | **à confirmer** | bloc liste `13\|1,0,0` (clients hors ligne non comptés) ; format de la liste à confirmer |
+| Interrupteur Wi-Fi 5 GHz | captured | bloc `33\|2,1,0`, champ `bEnable` |
+| Interrupteur Wi-Fi 2,4 GHz | captured | bloc `33\|1,1,0`, champ `bEnable` |
+| Interrupteur des voyants | captured | bloc `112\|1,0,0`, champ `enable` |
+| Appareils connectés | captured | bloc `13\|1,0,0` ; compte les clients Wi-Fi en ligne, comme l'interface web (l'entrée filaire, le routeur, n'est pas comptée) |
+| Détection du modèle, firmware, version matérielle, numéro de série | captured | bloc `0\|1,0,0` (`modelName`, `softVer`, `hardVer`, `deviceId`) |
+| Bouton de redémarrage | **à confirmer** | code 6, envoyé comme le fait l'interface web ; non testé |
 | Voisins CPL, débits, état du réseau | **à confirmer** | l'interface web n'en affiche aucun : source inconnue, non créés |
-| Détection du modèle, firmware, version matérielle | **à confirmer** | bloc `0\|1,0,0` (`modelName`, `softVer`, `hardVer`) ; en attendant, vous choisissez le modèle à la configuration |
+
+Emplacements lus sur un TL-WPA7617 (matériel 1.0, firmware 1.0.10 Build 220701).
+Les commutations depuis Home Assistant ne sont pas encore testées sur le matériel.
 
 Autres modèles : aucun pour l'instant. [Ajoutez le vôtre](CONTRIBUTING.md#add-a-model), sans écrire de code.
 

@@ -29,13 +29,16 @@ Each feature in a profile has a status:
 
 | Feature | Status | Notes |
 |---|---|---|
-| Wi-Fi 5 GHz switch | captured | block `33\|2,1,0`, field `bEnable` (fields seen in a read) |
-| Wi-Fi 2.4 GHz switch | **to be confirmed** | block `33\|1,1,0`, field `bEnable`, from the device's web interface code |
-| LED switch | **to be confirmed** | block `112\|1,0,0`, field `enable`, from the web interface code |
-| Reboot button | **to be confirmed** | code 6, as the web interface sends it |
-| Connected devices | **to be confirmed** | list block `13\|1,0,0` (offline clients not counted); list layout to confirm |
+| Wi-Fi 5 GHz switch | captured | block `33\|2,1,0`, field `bEnable` |
+| Wi-Fi 2.4 GHz switch | captured | block `33\|1,1,0`, field `bEnable` |
+| LED switch | captured | block `112\|1,0,0`, field `enable` |
+| Connected devices | captured | block `13\|1,0,0`; counts Wi-Fi clients online, as the web interface does (the wired entry, the router, is not counted) |
+| Model detection, firmware, hardware version, serial number | captured | block `0\|1,0,0` (`modelName`, `softVer`, `hardVer`, `deviceId`) |
+| Reboot button | **to be confirmed** | code 6, as the web interface sends it; not tested |
 | Powerline neighbours, rates, network status | **to be confirmed** | the web interface shows none of them: source unknown, not created |
-| Model detection, firmware, hardware version | **to be confirmed** | block `0\|1,0,0` (`modelName`, `softVer`, `hardVer`); until confirmed you choose the model by hand |
+
+Locations were read on a TL-WPA7617 (hardware 1.0, firmware 1.0.10 Build 220701).
+Switching from Home Assistant is not tested yet on hardware.
 
 Other models: none yet. [Add yours](CONTRIBUTING.md#add-a-model): no code needed.
 

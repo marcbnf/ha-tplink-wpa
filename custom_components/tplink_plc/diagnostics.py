@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import TplinkPlcConfigEntry
 
-TO_REDACT = {CONF_PASSWORD, CONF_HOST, "mac", "unique_id", "id", "name", "cSsid"}
+TO_REDACT = {CONF_PASSWORD, CONF_HOST, "mac", "serial", "unique_id", "id", "name", "cSsid", "deviceId"}
 
 
 async def async_get_config_entry_diagnostics(

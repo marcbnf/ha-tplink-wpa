@@ -9,60 +9,73 @@
   "sources": [
     "Captures of the web interface (5 GHz on/off)",
     "The device's own web interface code (modules/*/models.js, js/su/frame.js)",
-    "Block reads on a TL-WPA7617 (33|2,1,0, 32|2,0,0)"
+    "Block reads on a TL-WPA7617, firmware 1.0.10 Build 220701, hardware 1.0 (0, 13, 32, 33, 112)"
   ],
-  "notes": "Block ids come from the web interface code: 0 device, 13 client list, 32 radio, 33 main SSID, 112 LED, 121 powerline. Layers: 1 = 2.4 GHz, 2 = 5 GHz. Everything marked 'unconfirmed' is still to be tested on hardware (see CONTRIBUTING.md).",
+  "notes": "Block ids come from the web interface code and were checked with reads on hardware: 0 device, 13 client list, 32 radio, 33 main SSID, 112 LED, 121 powerline. Layers: 1 = 2.4 GHz, 2 = 5 GHz. 'captured' = location seen on the device, writes not yet tested by the integration.",
   "detect": {
-    "status": "unconfirmed",
-    "comment": "Block 0 (DEVICE_DATA_ID) holds modelName in the web interface code. To confirm with a read.",
+    "status": "captured",
+    "comment": "Block 0 (DEVICE_DATA_ID), field modelName = 'TL-WPA7617' (read on hardware).",
     "block": "0|1,0,0",
     "field": "modelName",
     "pattern": "TL-WPA7617"
   },
   "device_info": {
-    "status": "unconfirmed",
-    "comment": "Block 0 (DEVICE_DATA_ID): modelName, softVer, hardVer in the web interface code. No MAC address in this block. To confirm with a read.",
+    "status": "captured",
+    "comment": "Block 0 (DEVICE_DATA_ID), read on hardware. No MAC address in this block: deviceId (40 hex chars) is used as unique id. Values are URL-encoded (softVer '1.0.10%20Build...').",
     "block": "0|1,0,0",
     "mac_field": null,
     "model_field": "modelName",
     "firmware_field": "softVer",
-    "hardware_field": "hardVer"
+    "hardware_field": "hardVer",
+    "serial_field": "deviceId"
   },
   "switches": {
     "wifi_5ghz": {
       "status": "captured",
-      "comment": "Block 33|2,1,0 (main SSID, 5 GHz), field bEnable. Fields seen in a read. The capture shows bSecCheck 1 when turning off and 0 when turning on.",
+      "comment": "Block 33|2,1,0 (main SSID, 5 GHz), field bEnable (read on hardware). The capture shows bSecCheck 1 when turning off and 0 when turning on.",
       "block": "33|2,1,0",
       "field": "bEnable",
       "on": "1",
       "off": "0",
       "set_if_present": {
-        "on": {"bSecCheck": "0"},
-        "off": {"bSecCheck": "1"}
+        "on": {
+          "bSecCheck": "0"
+        },
+        "off": {
+          "bSecCheck": "1"
+        }
       }
     },
     "wifi_2_4ghz": {
-      "status": "unconfirmed",
-      "comment": "Block 33|1,1,0 (main SSID, 2.4 GHz), field bEnable, from the web interface code (same model as 5 GHz with layers 1,1,0). To confirm with a read and a write.",
+      "status": "captured",
+      "comment": "Block 33|1,1,0 (main SSID, 2.4 GHz), field bEnable, same fields as 5 GHz (read on hardware). The web interface sends the same model for both bands, only the layers differ.",
       "block": "33|1,1,0",
       "field": "bEnable",
       "on": "1",
       "off": "0",
       "set_if_present": {
-        "on": {"bSecCheck": "0"},
-        "off": {"bSecCheck": "1"}
+        "on": {
+          "bSecCheck": "0"
+        },
+        "off": {
+          "bSecCheck": "1"
+        }
       }
     },
     "led": {
-      "status": "unconfirmed",
-      "comment": "Block 112|1,0,0 (LED_DATA_ID), field enable; the web interface also sets flag to 1 when the switch changes. Values to confirm with a read.",
+      "status": "captured",
+      "comment": "Block 112|1,0,0 (LED_DATA_ID): enable 1, ledScheduleEnable 0, flag 0 (read on hardware). The web interface sets flag to 1 when the switch changes.",
       "block": "112|1,0,0",
       "field": "enable",
       "on": "1",
       "off": "0",
       "set_if_present": {
-        "on": {"flag": "1"},
-        "off": {"flag": "1"}
+        "on": {
+          "flag": "1"
+        },
+        "off": {
+          "flag": "1"
+        }
       }
     }
   },
@@ -74,11 +87,14 @@
   },
   "sensors": {
     "connected_clients": {
-      "status": "unconfirmed",
-      "comment": "Block 13|1,0,0 (STARTTABLE_DATA_ID): list of clients with mac, ip, name, online, type. Clients with online 0 are offline. List layout to confirm with a read.",
+      "status": "captured",
+      "comment": "Block 13|1,0,0 (STARTTABLE_DATA_ID): 32 indexed slots with ip, mac, name, online, type (0 wired, 1 2.4 GHz, 3 5 GHz, 2/4 guest), read on hardware. Counted like the web interface's client list: online and not wired (the wired entry is the router behind the powerline).",
       "block": "13|1,0,0",
       "id_field": "mac",
-      "exclude": {"online": "0"}
+      "exclude": {
+        "online": "0",
+        "type": "0"
+      }
     }
   },
   "plc": {

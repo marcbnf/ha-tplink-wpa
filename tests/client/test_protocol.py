@@ -95,6 +95,15 @@ def test_indexed_records() -> None:
     ]
 
 
+def test_fields_are_url_decoded_but_writes_keep_raw_lines() -> None:
+    block = parse_response("00000\nid 0|1,0,0\nsoftVer 1.0.10%20Build\nmodelName TL-WPA7617\n").block(
+        "0|1,0,0"
+    )
+    assert block is not None
+    assert block.fields()["softVer"] == "1.0.10 Build"
+    assert "softVer 1.0.10%20Build" in block.with_changes({"modelName": "x"}).serialize()
+
+
 def test_redact_wep_keys() -> None:
     assert redact_text("cKeyVal 0 s3cret\ncKeyVal 1\n") == "cKeyVal ***\ncKeyVal ***\n"
 

@@ -20,7 +20,8 @@
     "mac_field": null,
     "model_field": null,
     "firmware_field": null,
-    "hardware_field": null
+    "hardware_field": null,
+    "serial_field": null
   },
   "switches": {
     "wifi_2_4ghz": {"status": "unconfirmed", "block": null, "field": null, "on": "1", "off": "0"},
