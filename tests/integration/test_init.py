@@ -13,7 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.tplink_plc.const import DOMAIN
-from custom_components.tplink_plc.tddp import CannotConnect, InvalidAuth
+from custom_components.tplink_plc.tddp import CannotConnect, InvalidAuth, SessionInUse
 
 from .conftest import B5, B24, LED, MAC, options
 
@@ -109,8 +109,33 @@ async def test_invalid_auth_starts_reauth(
     freezer.tick(timedelta(seconds=61))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
+    # one refusal can be a session conflict: no reauth yet
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert hass.states.get(WIFI5).state == STATE_UNAVAILABLE
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert [f["context"]["source"] for f in flows] == ["reauth"]
+
+
+async def test_session_in_use_does_not_start_reauth(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    await _setup(hass, config_entry)
+    read_blocks = mock_client.async_read_blocks.side_effect
+    mock_client.async_read_blocks.side_effect = SessionInUse("web interface", retry_after=600)
+    for _ in range(3):
+        freezer.tick(timedelta(seconds=61))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert hass.states.get(WIFI5).state == STATE_UNAVAILABLE
+    mock_client.async_read_blocks.side_effect = read_blocks
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(WIFI5).state == STATE_ON
 
 
 async def test_setup_retry_when_unreachable(

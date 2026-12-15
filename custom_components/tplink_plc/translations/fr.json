@@ -117,6 +117,12 @@
     },
     "login_blocked": {
       "message": "Le boîtier n'accepte pas de connexion pour l'instant : {reason}."
+    },
+    "session_in_use": {
+      "message": "Le boîtier est utilisé par un autre client (sans doute son interface web : il n'accepte qu'une session). Nouvel essai dans {minutes} min."
+    },
+    "login_refused_once": {
+      "message": "Le boîtier a refusé la connexion. Nouvel essai à la prochaine mise à jour avant de redemander le mot de passe."
     }
   }
 }

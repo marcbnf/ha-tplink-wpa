@@ -13,8 +13,16 @@ Recovery policy, per request:
 
 * connection dropped (EOF, reset, timeout): reconnect, log in again and retry
   the request once;
-* session rejected (HTTP 401/403 on a non-login request; to be confirmed on
-  hardware): open a new connection, log in again and retry once.
+* session rejected (HTTP 401/403 on a non-login request): the device has a
+  single session, and a login from elsewhere (the web interface) ends ours.
+  If our session worked less than :data:`TAKEOVER_WINDOW` ago, someone took it:
+  the client steps aside for ``yield_time`` seconds (:class:`SessionInUse`)
+  so as not to log that user out. Otherwise the session simply expired: log in
+  again and retry once. Writes and reboots asked by the user always take the
+  session back;
+* a login answer that is a 401 carrying a new key and table is retried once
+  with them, as the web interface does (the key changes when another client
+  asks for a login challenge).
 
 Safety rules enforced here, whatever the profile says:
 
@@ -33,6 +41,7 @@ from collections.abc import Mapping, Sequence
 import contextlib
 from dataclasses import dataclass
 import logging
+import time
 from types import TracebackType
 from typing import Final, Self
 
@@ -42,6 +51,7 @@ from .errors import (
     ForbiddenOperation,
     InvalidAuth,
     LoginBlocked,
+    SessionInUse,
     TddpError,
     UnexpectedResponse,
 )
@@ -76,6 +86,12 @@ LOGIN_SESSIONS_FULL: Final = 0
 LOGIN_LOCKED: Final = 1
 LOGIN_ATTEMPTS: Final = (3, 5)  # the next field counts failed attempts
 MAX_LOGIN_ATTEMPTS: Final = 10  # then the device locks logins for 2 hours
+
+#: A session rejected less than this many seconds after a successful request
+#: was taken by another client, not expired.
+TAKEOVER_WINDOW: Final = 300.0
+#: How long the client leaves the device to the other client by default.
+DEFAULT_YIELD_TIME: Final = 600.0
 
 
 class _ConnectionLost(Exception):
@@ -146,8 +162,12 @@ class TddpClient:
         *,
         port: int = DEFAULT_PORT,
         timeout: float = DEFAULT_TIMEOUT,
+        yield_time: float = DEFAULT_YIELD_TIME,
     ) -> None:
         self._host = host
+        self._yield_time = yield_time
+        self._last_ok: float | None = None  # monotonic time of the last accepted request
+        self._paused_until = 0.0  # no new login before this time, unless taking over
         self._port = port
         self._password = password
         self._timeout = timeout
@@ -175,10 +195,10 @@ class TddpClient:
     # ------------------------------------------------------------------ public
 
     async def async_login(self) -> None:
-        """Connect and log in now (used to test credentials)."""
+        """Connect and log in now (used to test credentials). Takes the session."""
         async with self._lock:
             await self._close_transport()
-            await self._ensure_session()
+            await self._ensure_session(take_over=True)
 
     async def async_login_status(self) -> tuple[int | None, int | None, int | None]:
         """Ask for a login challenge only (no password sent).
@@ -264,7 +284,7 @@ class TddpClient:
         if not wanted:
             return False
         async with self._lock:
-            resp = await self._call(CODE_READ, block_id)
+            resp = await self._call(CODE_READ, block_id, take_over=True)
             parsed = self._parse_ok(resp, CODE_READ)
             block = parsed.block(block_id)
             if block is None:
@@ -281,7 +301,7 @@ class TddpClient:
                 return False
             new_block = block.with_changes(wanted)
             _LOGGER.debug("Writing block %s, fields %s", block_id, sorted(wanted))
-            resp = await self._call(CODE_WRITE, new_block.serialize(), log_body=False)
+            resp = await self._call(CODE_WRITE, new_block.serialize(), log_body=False, take_over=True)
             self._parse_ok(resp, CODE_WRITE)
         return True
 
@@ -289,7 +309,7 @@ class TddpClient:
         """Ask the device to reboot (code 6). The connection is closed afterwards."""
         async with self._lock:
             try:
-                await self._ensure_session()
+                await self._ensure_session(take_over=True)
                 # Same request as the web interface (modules/index rebootProxy).
                 await self._http_post(self._path(CODE_REBOOT, asyn=1), "")
             except _ConnectionLost:
@@ -319,15 +339,21 @@ class TddpClient:
             raise UnexpectedResponse(f"code {code}: device status {parsed.status}")
         return parsed
 
-    async def _call(self, code: int, body: str, *, log_body: bool = True) -> _HttpResponse:
-        """Send one request with the session token; recover once. Lock must be held."""
+    async def _call(
+        self, code: int, body: str, *, log_body: bool = True, take_over: bool = False
+    ) -> _HttpResponse:
+        """Send one request with the session token; recover once. Lock must be held.
+
+        ``take_over``: log in even while stepping aside for another client
+        (user actions); polls leave the session to the other client.
+        """
         if code in FORBIDDEN_CODES:
             raise ForbiddenOperation(f"code {code} is never sent")
         if code == CODE_LOGIN:
             raise ForbiddenOperation("use async_login")
         for attempt in (1, 2):
             try:
-                await self._ensure_session()
+                await self._ensure_session(take_over=take_over)
                 resp = await self._http_post(self._path(code), body)
             except _ConnectionLost as err:
                 await self._close_transport()
@@ -337,10 +363,17 @@ class TddpClient:
                 raise CannotConnect(f"connection to {self._host} lost: {err}") from err
             if resp.status in (401, 403):
                 await self._close_transport()
+                now = time.monotonic()
+                taken = self._last_ok is not None and now - self._last_ok < TAKEOVER_WINDOW
+                self._last_ok = None
+                if taken and not take_over:
+                    self._paused_until = now + self._yield_time
+                    raise self._session_in_use()
                 if attempt == 1:
                     _LOGGER.debug("Session rejected (HTTP %s), logging in again", resp.status)
                     continue
                 raise UnexpectedResponse(f"code {code}: session rejected after a new login")
+            self._last_ok = time.monotonic()
             if log_body and _LOGGER.isEnabledFor(logging.DEBUG):
                 _LOGGER.debug(
                     "code %s -> HTTP %s, body:\n%s", code, resp.status, redact_text(resp.body)[:2000]
@@ -350,12 +383,22 @@ class TddpClient:
             return resp
         raise AssertionError("unreachable")  # pragma: no cover
 
-    async def _ensure_session(self) -> None:
+    async def _ensure_session(self, *, take_over: bool = False) -> None:
         """Connect and log in if needed. Lock must be held."""
+        if self._token is None and not take_over and time.monotonic() < self._paused_until:
+            raise self._session_in_use()
         if self._writer is None or self._writer.is_closing():
             await self._connect()
         if self._token is None:
             await self._login()
+
+    def _session_in_use(self) -> SessionInUse:
+        left = max(self._paused_until - time.monotonic(), 0.0)
+        return SessionInUse(
+            f"another client (the web interface?) is using the device's only session; "
+            f"next try in {left / 60:.0f} min",
+            retry_after=left,
+        )
 
     async def _connect(self) -> None:
         await self._close_transport()
@@ -392,16 +435,31 @@ class TddpClient:
         if not resp.keep_alive:
             raise UnexpectedResponse("device closed the connection during login")
 
-        token = js_encode(login_id(self._password, info.key, info.table))
-        resp = await self._http_post(f"/?code={CODE_LOGIN}&asyn=0&id={token}", "")
-        lines = _non_empty_lines(resp.body)
-        _LOGGER.debug("Login answer: %s", _shape(resp, lines))
-        if resp.status == 401:
+        for attempt in (1, 2):
+            token = js_encode(login_id(self._password, info.key, info.table))
+            resp = await self._http_post(f"/?code={CODE_LOGIN}&asyn=0&id={token}", "")
+            lines = _non_empty_lines(resp.body)
+            _LOGGER.debug("Login answer: %s", _shape(resp, lines))
+            if resp.status != 401:
+                break
             answer = _AuthInfo.parse(lines)
             if reason := answer.blocked_reason():
                 raise LoginBlocked(reason)
-            left = f" ({answer.remaining} attempt(s) left)" if answer.remaining is not None else ""
-            raise InvalidAuth(f"the device rejected the password{left}")
+            # Like the web interface: a refusal that brings a new key and table
+            # is retried once with them (the key changed under us).
+            retry = (
+                attempt == 1
+                and answer.key is not None
+                and answer.table is not None
+                and (answer.key, answer.table) != (info.key, info.table)
+                and (answer.remaining is None or answer.remaining > 1)
+                and resp.keep_alive
+            )
+            if not retry:
+                left = f" ({answer.remaining} attempt(s) left)" if answer.remaining is not None else ""
+                raise InvalidAuth(f"the device rejected the password{left}")
+            _LOGGER.debug("Login refused with a new key, retrying once with it")
+            info = answer
         if resp.status == 403:
             raise InvalidAuth("the device rejected the password")
         if resp.status != 200:
@@ -409,6 +467,8 @@ class TddpClient:
         # If the device closed the connection, the next request reconnects
         # and logs in again (a correct password does not count as an attempt).
         self._token = token
+        self._last_ok = time.monotonic()
+        self._paused_until = 0.0
         _LOGGER.debug("Logged in to %s", self._host)
 
     async def _http_post(self, path: str, body: str) -> _HttpResponse:

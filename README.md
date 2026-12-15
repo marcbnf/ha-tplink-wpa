@@ -94,10 +94,15 @@ dialog.
 
 - Turning off the Wi-Fi band Home Assistant uses to reach the device cuts it off.
   Reach the device by Ethernet or powerline.
-- *To be confirmed*: whether the web interface and Home Assistant can be logged in at
-  the same time. If the web interface logs you out, disable the integration while you
-  use it.
-- *To be confirmed*: how the device signals an expired session (HTTP 401/403 assumed).
+- The device accepts **a single session**: logging in to its web interface ends
+  the session of Home Assistant, and the other way round. When the integration sees
+  that its session was taken, it steps aside for 10 minutes: entities are unavailable
+  and nothing is polled, so you are not logged out of the web interface. Turning a
+  switch on or off from Home Assistant takes the session back at once. Log out of the
+  web interface (or close it) when you are done, and the integration resumes at the
+  end of the 10 minutes.
+- A refused login right after such a conflict is retried once at the next update
+  before Home Assistant asks for the password again.
 
 ## Troubleshooting
 

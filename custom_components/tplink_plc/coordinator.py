@@ -14,7 +14,15 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import CONF_EXPERIMENTAL, DEFAULT_SCAN_INTERVAL, DOMAIN
 from .device import DeviceIdentity, async_read_identity
-from .tddp import CannotConnect, InvalidAuth, LoginBlocked, TddpClient, TddpError, UnexpectedResponse
+from .tddp import (
+    CannotConnect,
+    InvalidAuth,
+    LoginBlocked,
+    SessionInUse,
+    TddpClient,
+    TddpError,
+    UnexpectedResponse,
+)
 from .tddp.profile import ModelProfile
 
 _LOGGER = logging.getLogger(__name__)
@@ -72,6 +80,9 @@ class TplinkPlcCoordinator(DataUpdateCoordinator[TplinkPlcData]):
         self.profile = profile
         self.experimental: bool = config_entry.options.get(CONF_EXPERIMENTAL, False)
         self.identity = DeviceIdentity()
+        # A refused login right after the web interface took the session can be a
+        # conflict, not a wrong password: ask for the password on the second one.
+        self._auth_failures = 0
 
     async def _async_setup(self) -> None:
         """Read the device identity once, during the first refresh."""
@@ -82,9 +93,11 @@ class TplinkPlcCoordinator(DataUpdateCoordinator[TplinkPlcData]):
 
     async def _async_update_data(self) -> TplinkPlcData:
         try:
-            return await self._async_fetch()
+            data = await self._async_fetch()
         except TddpError as err:
             raise self._translate(err) from err
+        self._auth_failures = 0
+        return data
 
     def _translate(self, err: TddpError) -> Exception:
         if isinstance(err, LoginBlocked):
@@ -94,8 +107,18 @@ class TplinkPlcCoordinator(DataUpdateCoordinator[TplinkPlcData]):
                 translation_key="login_blocked",
                 translation_placeholders={"reason": str(err)},
             )
+        if isinstance(err, SessionInUse):
+            return UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="session_in_use",
+                translation_placeholders={"minutes": str(max(round(err.retry_after / 60), 1))},
+            )
         if isinstance(err, InvalidAuth):
-            return ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth")
+            self._auth_failures += 1
+            if self._auth_failures >= 2:
+                return ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="invalid_auth")
+            _LOGGER.debug("Login refused once (%s), retrying at the next update", err)
+            return UpdateFailed(translation_domain=DOMAIN, translation_key="login_refused_once")
         if isinstance(err, CannotConnect):
             return UpdateFailed(
                 translation_domain=DOMAIN,

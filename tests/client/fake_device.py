@@ -23,6 +23,8 @@ PSK = "MyVerySecretWifiKey"
 KEY = "Kx7Qp2Lm9Zr4Ab8Cd1Ef6Gh3Ij0Kl5Mn"  # 32 chars, like the device
 TABLE = "".join(chr(33 + (i * 7) % 90) for i in range(255))  # 255 chars, like the device
 CLIENTS_BLOCK = "13|1,0,0"
+KEY2 = "Zq1Wx2Ec3Rv4Tb5Yn6Um7Ik8Ol9Pa0Sd"  # after another client asked for a challenge
+TABLE2 = TABLE[::-1]
 TOKEN = login_id(PASSWORD, KEY, TABLE)  # session id after a successful login
 
 
@@ -52,6 +54,9 @@ class FakeDevice:
     chunked: bool = False
     close_after_response: bool = False
     failed_logins: int = 0  # failed-attempt counter of the device
+    rotate_key: bool = False  # another client asks for a challenge right after ours
+    key: str = KEY
+    table: str = TABLE
     # observations
     connections: int = 0
     logins: int = 0
@@ -110,11 +115,16 @@ class FakeDevice:
                     return
                 if code == 7:
                     state = 1 if self.failed_logins >= 10 else 3
-                    challenge = f"00007\r\n{state:05d}\r\n{self.failed_logins:05d}\r\n{KEY}\r\n{TABLE}\r\n"
+                    challenge = (
+                        f"00007\r\n{state:05d}\r\n{self.failed_logins:05d}\r\n{self.key}\r\n{self.table}\r\n"
+                    )
                     if raw_id == "!" or state == 1:
                         await self._send(writer, 401, challenge + "00000\r\n")
-                    elif unquote(raw_id) == login_id(self.password, KEY, TABLE):
-                        token = TOKEN
+                        if self.rotate_key and raw_id == "!":
+                            self.rotate_key = False
+                            self.key, self.table = KEY2, TABLE2
+                    elif unquote(raw_id) == login_id(self.password, self.key, self.table):
+                        token = unquote(raw_id)
                         self.logins += 1
                         self.failed_logins = 0
                         await self._send(writer, 200, "00000\r\n")
@@ -124,7 +134,7 @@ class FakeDevice:
                         await self._send(
                             writer,
                             401,
-                            f"00007\r\n{state:05d}\r\n{self.failed_logins:05d}\r\n{KEY}\r\n{TABLE}\r\n",
+                            f"00007\r\n{state:05d}\r\n{self.failed_logins:05d}\r\n{self.key}\r\n{self.table}\r\n",
                         )
                     continue
                 if token is None or unquote(raw_id) != token or self.expire_next:

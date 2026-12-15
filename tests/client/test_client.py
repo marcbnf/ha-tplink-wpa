@@ -5,10 +5,19 @@ from __future__ import annotations
 import asyncio
 import logging
 import socket
+import time
 
 import pytest
 
-from tddp import CannotConnect, ForbiddenOperation, InvalidAuth, LoginBlocked, TddpClient, UnexpectedResponse
+from tddp import (
+    CannotConnect,
+    ForbiddenOperation,
+    InvalidAuth,
+    LoginBlocked,
+    SessionInUse,
+    TddpClient,
+    UnexpectedResponse,
+)
 from tddp.crypto import js_encode, login_id
 
 from .fake_device import KEY, PASSWORD, PSK, TABLE, TOKEN, FakeDevice
@@ -110,12 +119,58 @@ async def test_gives_up_after_second_drop(client: TddpClient, device: FakeDevice
     assert (await client.async_read_blocks([B5]))[B5]["bEnable"] == "1"
 
 
+def _long_ago(client: TddpClient) -> None:
+    """Pretend the last accepted request is old: a rejection then means expiry."""
+    client._last_ok = time.monotonic() - 3600
+
+
 async def test_relogin_when_session_expires(client: TddpClient, device: FakeDevice) -> None:
     await client.async_read_blocks([B5])
+    _long_ago(client)
     device.expire_next = True
     assert (await client.async_read_blocks([B5]))[B5]["bEnable"] == "1"
     assert device.logins == 2
     assert device.connections == 2  # new session on a new connection
+
+
+async def test_steps_aside_when_session_taken(client: TddpClient, device: FakeDevice) -> None:
+    """The web interface logged in (single session): polls stop, user actions take over."""
+    await client.async_read_blocks([B5])
+    device.expire_next = True  # our session ended just after a successful request
+    with pytest.raises(SessionInUse) as err:
+        await client.async_read_blocks([B5])
+    assert err.value.retry_after > 500
+    with pytest.raises(SessionInUse):
+        await client.async_read_blocks([B5])
+    assert device.logins == 1  # the other user was not logged out
+    assert await client.async_update_fields(B5, {"bEnable": "0"})
+    assert device.logins == 2
+    assert (await client.async_read_blocks([B5]))[B5]["bEnable"] == "0"
+
+
+async def test_logs_in_again_after_yield_time(device: FakeDevice) -> None:
+    async with TddpClient("127.0.0.1", PASSWORD, port=device.port, timeout=1, yield_time=0) as cli:
+        await cli.async_read_blocks([B5])
+        device.expire_next = True
+        with pytest.raises(SessionInUse):
+            await cli.async_read_blocks([B5])
+        assert (await cli.async_read_blocks([B5]))[B5]["bEnable"] == "1"
+        assert device.logins == 2
+
+
+async def test_login_retries_with_new_key(client: TddpClient, device: FakeDevice) -> None:
+    """Another client asked for a challenge between ours and our answer."""
+    device.rotate_key = True
+    await client.async_login()
+    assert device.logins == 1
+    assert device.failed_logins == 0  # reset by the successful retry
+
+
+async def test_wrong_password_not_retried_without_new_key(device: FakeDevice) -> None:
+    async with TddpClient("127.0.0.1", "wrong", port=device.port, timeout=1) as bad:
+        with pytest.raises(InvalidAuth):
+            await bad.async_login()
+    assert device.failed_logins == 1
 
 
 async def test_timeout(device: FakeDevice) -> None:
@@ -212,8 +267,11 @@ async def test_no_secret_in_logs(
     caplog.set_level(logging.DEBUG)
     await client.async_read_blocks([B24, B5])
     await client.async_update_fields(B5, {"bEnable": "0"})
+    _long_ago(client)
     device.expire_next = True
     await client.async_read_blocks([B5])
+    device.rotate_key = True
+    await client.async_login()
     async with TddpClient("127.0.0.1", "wrong-password", port=device.port, timeout=1) as bad:
         with pytest.raises(InvalidAuth):
             await bad.async_login()

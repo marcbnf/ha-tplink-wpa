@@ -94,9 +94,14 @@ demande de **réauthentification**.
 
 - Couper la bande Wi-Fi par laquelle Home Assistant joint le boîtier le rend injoignable.
   Reliez le boîtier en Ethernet ou en CPL.
-- *À confirmer* : si l'interface web et Home Assistant peuvent être connectés en même
-  temps. Si l'interface web vous déconnecte, désactivez l'intégration pendant que vous l'utilisez.
-- *À confirmer* : comment le boîtier signale une session expirée (HTTP 401/403 supposé).
+- Le boîtier n'accepte **qu'une session** : se connecter à son interface web met fin à
+  celle de Home Assistant, et inversement. Quand l'intégration voit qu'on lui a pris la
+  session, elle se retire pendant 10 minutes : les entités sont indisponibles et rien
+  n'est interrogé, donc l'interface web ne vous déconnecte pas. Actionner un interrupteur
+  depuis Home Assistant reprend la session aussitôt. Déconnectez-vous de l'interface web
+  (ou fermez-la) quand vous avez fini : l'intégration reprend au bout des 10 minutes.
+- Une connexion refusée juste après un tel conflit est retentée une fois à la mise à
+  jour suivante avant que Home Assistant redemande le mot de passe.
 
 ## Dépannage
 

@@ -10,6 +10,7 @@ from .errors import (
     ForbiddenOperation,
     InvalidAuth,
     LoginBlocked,
+    SessionInUse,
     TddpError,
     UnexpectedResponse,
 )
@@ -21,6 +22,7 @@ __all__ = [
     "ForbiddenOperation",
     "InvalidAuth",
     "LoginBlocked",
+    "SessionInUse",
     "TddpClient",
     "TddpError",
     "TddpResponse",

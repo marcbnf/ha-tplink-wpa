@@ -117,6 +117,12 @@
     },
     "login_blocked": {
       "message": "The device does not accept logins for now: {reason}."
+    },
+    "session_in_use": {
+      "message": "The device is used by another client (probably its web interface: it has a single session). Next try in {minutes} min."
+    },
+    "login_refused_once": {
+      "message": "The device refused the login. Retrying at the next update before asking for the password again."
     }
   }
 }
