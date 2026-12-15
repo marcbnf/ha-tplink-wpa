@@ -31,9 +31,10 @@ Each feature in a profile has a status:
 |---|---|---|
 | Wi-Fi 5 GHz switch | captured | block `33\|2,1,0`, field `bEnable` |
 | Wi-Fi 2.4 GHz switch | captured | block `33\|1,1,0`, field `bEnable` |
-| LED switch | captured | block `112\|1,0,0`, field `enable` |
+| LED switch | verified | block `112\|1,0,0`, field `enable`; switched on and off from Home Assistant |
 | Connected devices | captured | block `13\|1,0,0`; counts Wi-Fi clients online, as the web interface does (the wired entry, the router, is not counted) |
 | Model detection, firmware, hardware version, serial number | captured | block `0\|1,0,0` (`modelName`, `softVer`, `hardVer`, `deviceId`) |
+| Pause / resume polling buttons | — | pause: nothing is sent to the device for 30 min, so the web interface can be used; resume: polls at once |
 | Reboot button | **to be confirmed** | code 6, as the web interface sends it; not tested |
 | Powerline neighbours, rates, network status | **to be confirmed** | the web interface shows none of them: source unknown, not created |
 
@@ -67,7 +68,9 @@ from a release) into `config/custom_components/tplink_plc/` and restart Home Ass
 
 Options (**Configure** on the integration):
 
-- **Poll interval**: 60 s by default, 60 to 600 s. These devices are slow: don't go lower.
+- **Poll interval**: 60 s by default, 60 to 3600 s. These devices are slow: don't go lower.
+  Each poll takes the device's single session: a longer interval makes the web interface
+  get logged out less often.
 - **Experimental features**: also create entities for features marked *to be confirmed*.
   Please report whether they work.
 
@@ -101,6 +104,12 @@ dialog.
   switch on or off from Home Assistant takes the session back at once. Log out of the
   web interface (or close it) when you are done, and the integration resumes at the
   end of the 10 minutes.
+- On this device the web interface and Home Assistant compute the same session id: the
+  next poll may take the session back without the integration noticing, which logs out
+  the web interface. Before opening the web interface, press the **Pause polling for
+  30 min** button: entities become unavailable and nothing is sent to the device for
+  30 minutes. **Resume polling** (or turning a switch on or off) takes the session back
+  at once.
 - A refused login right after such a conflict is retried once at the next update
   before Home Assistant asks for the password again.
 

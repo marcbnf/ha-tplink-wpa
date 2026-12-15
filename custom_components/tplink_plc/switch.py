@@ -68,6 +68,7 @@ class TplinkPlcSwitch(TplinkPlcEntity, SwitchEntity):
     async def _async_set(self, on: bool) -> None:
         spec = self._spec
         assert spec.block is not None and spec.field is not None
+        self.coordinator.end_pause()  # a user action takes the session back
         try:
             await self.coordinator.client.async_update_fields(
                 spec.block,

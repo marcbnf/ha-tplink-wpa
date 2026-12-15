@@ -318,6 +318,19 @@ class TddpClient:
             finally:
                 await self._close_transport()
 
+    async def async_disconnect(self) -> None:
+        """Close the connection without logging out.
+
+        The device keeps a single session and the web interface computes the
+        same session id as this client: a logout could end the browser's session.
+        """
+        async with self._lock:
+            await self._close_transport()
+
+    def clear_pause(self) -> None:
+        """Forget a pending step-aside: the next request may log in again."""
+        self._paused_until = 0.0
+
     async def async_close(self) -> None:
         """Log out (best effort) and close the connection."""
         async with self._lock:

@@ -31,9 +31,10 @@ La prise en charge est décrite par des **profils de modèle**
 |---|---|---|
 | Interrupteur Wi-Fi 5 GHz | captured | bloc `33\|2,1,0`, champ `bEnable` |
 | Interrupteur Wi-Fi 2,4 GHz | captured | bloc `33\|1,1,0`, champ `bEnable` |
-| Interrupteur des voyants | captured | bloc `112\|1,0,0`, champ `enable` |
+| Interrupteur des voyants | verified | bloc `112\|1,0,0`, champ `enable` ; allumés et éteints depuis Home Assistant |
 | Appareils connectés | captured | bloc `13\|1,0,0` ; compte les clients Wi-Fi en ligne, comme l'interface web (l'entrée filaire, le routeur, n'est pas comptée) |
 | Détection du modèle, firmware, version matérielle, numéro de série | captured | bloc `0\|1,0,0` (`modelName`, `softVer`, `hardVer`, `deviceId`) |
+| Boutons suspendre / reprendre l'interrogation | — | suspendre : rien n'est envoyé au boîtier pendant 30 min, pour laisser l'interface web libre ; reprendre : interroge aussitôt |
 | Bouton de redémarrage | **à confirmer** | code 6, envoyé comme le fait l'interface web ; non testé |
 | Voisins CPL, débits, état du réseau | **à confirmer** | l'interface web n'en affiche aucun : source inconnue, non créés |
 
@@ -67,7 +68,9 @@ d'une release) dans `config/custom_components/tplink_plc/` et redémarrez Home A
 
 Options (**Configurer** sur l'intégration) :
 
-- **Intervalle d'interrogation** : 60 s par défaut, de 60 à 600 s. Ces boîtiers sont lents : ne descendez pas en dessous.
+- **Intervalle d'interrogation** : 60 s par défaut, de 60 à 3600 s. Ces boîtiers sont lents : ne
+  descendez pas en dessous. Chaque interrogation prend la session unique du boîtier : un
+  intervalle plus long rend plus rares les déconnexions de l'interface web.
 - **Fonctions expérimentales** : crée aussi les entités des fonctions *à confirmer*.
   Merci de signaler si elles fonctionnent.
 
@@ -100,6 +103,12 @@ demande de **réauthentification**.
   n'est interrogé, donc l'interface web ne vous déconnecte pas. Actionner un interrupteur
   depuis Home Assistant reprend la session aussitôt. Déconnectez-vous de l'interface web
   (ou fermez-la) quand vous avez fini : l'intégration reprend au bout des 10 minutes.
+- Sur ce boîtier, l'interface web et Home Assistant calculent le même identifiant de
+  session : il arrive que l'interrogation suivante reprenne la session sans que
+  l'intégration s'en aperçoive, et que l'interface web soit déconnectée. Avant d'ouvrir
+  l'interface web, appuyez sur le bouton **Suspendre l'interrogation 30 min** : les
+  entités deviennent indisponibles et rien n'est envoyé au boîtier pendant 30 minutes.
+  **Reprendre l'interrogation** (ou actionner un interrupteur) reprend la session aussitôt.
 - Une connexion refusée juste après un tel conflit est retentée une fois à la mise à
   jour suivante avant que Home Assistant redemande le mot de passe.
 

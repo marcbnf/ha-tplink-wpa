@@ -59,7 +59,7 @@
           "experimental": "Fonctions expérimentales"
         },
         "data_description": {
-          "scan_interval": "Secondes entre deux interrogations (60 à 600). Ces boîtiers sont lents : gardez au moins 60.",
+          "scan_interval": "Secondes entre deux interrogations (60 à 3600). Ces boîtiers sont lents : gardez au moins 60. Chaque interrogation prend la session unique du boîtier, ce qui déconnecte son interface web : un intervalle plus long rend ces coupures plus rares.",
           "experimental": "Créer aussi les entités des fonctions pas encore confirmées sur ce modèle (marquées « unconfirmed » dans son profil). Elles peuvent ne pas fonctionner : merci de signaler le résultat."
         }
       }
@@ -97,6 +97,14 @@
       "plc_connected": {
         "name": "Réseau CPL"
       }
+    },
+    "button": {
+      "pause_polling": {
+        "name": "Suspendre l'interrogation 30 min"
+      },
+      "resume_polling": {
+        "name": "Reprendre l'interrogation"
+      }
     }
   },
   "exceptions": {
@@ -123,6 +131,9 @@
     },
     "login_refused_once": {
       "message": "Le boîtier a refusé la connexion. Nouvel essai à la prochaine mise à jour avant de redemander le mot de passe."
+    },
+    "paused": {
+      "message": "Interrogation suspendue jusqu'à {time} (bouton « Suspendre l'interrogation »), pour laisser l'interface web libre. Appuyez sur « Reprendre l'interrogation » pour reprendre tout de suite."
     }
   }
 }

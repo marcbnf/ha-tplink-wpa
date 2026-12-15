@@ -261,6 +261,24 @@ async def test_close_logs_out(client: TddpClient, device: FakeDevice) -> None:
     assert device.requests[-1][1] == 11
 
 
+async def test_disconnect_does_not_log_out(client: TddpClient, device: FakeDevice) -> None:
+    """The web interface shares the session id: a logout could end its session."""
+    await client.async_read_blocks([B5])
+    await client.async_disconnect()
+    assert all(code != 11 for _, code, _ in device.requests)
+    assert (await client.async_read_blocks([B5]))[B5]["bEnable"] == "1"
+
+
+async def test_clear_pause_logs_in_again(client: TddpClient, device: FakeDevice) -> None:
+    await client.async_read_blocks([B5])
+    device.expire_next = True
+    with pytest.raises(SessionInUse):
+        await client.async_read_blocks([B5])
+    client.clear_pause()
+    assert (await client.async_read_blocks([B5]))[B5]["bEnable"] == "1"
+    assert device.logins == 2
+
+
 async def test_no_secret_in_logs(
     client: TddpClient, device: FakeDevice, caplog: pytest.LogCaptureFixture
 ) -> None:

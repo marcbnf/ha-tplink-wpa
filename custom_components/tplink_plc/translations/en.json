@@ -59,7 +59,7 @@
           "experimental": "Experimental features"
         },
         "data_description": {
-          "scan_interval": "Seconds between two polls (60 to 600). These devices are slow: keep it at 60 or more.",
+          "scan_interval": "Seconds between two polls (60 to 3600). These devices are slow: keep it at 60 or more. Each poll takes the device's single session, which logs out its web interface: a longer interval makes this rarer.",
           "experimental": "Also create entities for features not yet confirmed on this model (marked 'unconfirmed' in its profile). They may not work: please report the result."
         }
       }
@@ -97,6 +97,14 @@
       "plc_connected": {
         "name": "Powerline network"
       }
+    },
+    "button": {
+      "pause_polling": {
+        "name": "Pause polling for 30 min"
+      },
+      "resume_polling": {
+        "name": "Resume polling"
+      }
     }
   },
   "exceptions": {
@@ -123,6 +131,9 @@
     },
     "login_refused_once": {
       "message": "The device refused the login. Retrying at the next update before asking for the password again."
+    },
+    "paused": {
+      "message": "Polling paused until {time} (\"Pause polling\" button), so the web interface can be used. Press \"Resume polling\" to poll again now."
     }
   }
 }

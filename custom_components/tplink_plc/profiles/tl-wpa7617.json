@@ -63,7 +63,7 @@
       }
     },
     "led": {
-      "status": "captured",
+      "status": "verified",
       "comment": "Block 112|1,0,0 (LED_DATA_ID): enable 1, ledScheduleEnable 0, flag 0 (read on hardware). The web interface sets flag to 1 when the switch changes.",
       "block": "112|1,0,0",
       "field": "enable",

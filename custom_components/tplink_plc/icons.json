@@ -33,6 +33,14 @@
       "plc_rx_rate": {
         "default": "mdi:download-network"
       }
+    },
+    "button": {
+      "pause_polling": {
+        "default": "mdi:pause-circle-outline"
+      },
+      "resume_polling": {
+        "default": "mdi:play-circle-outline"
+      }
     }
   }
 }

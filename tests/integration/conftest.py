@@ -47,6 +47,8 @@ def mock_client(blocks: dict[str, dict[str, str]]) -> Iterator[MagicMock]:
     client.async_connect = AsyncMock()
     client.async_reboot = AsyncMock()
     client.async_close = AsyncMock()
+    client.async_disconnect = AsyncMock()
+    client.clear_pause = MagicMock()
     with patch("custom_components.tplink_plc.TddpClient", return_value=client):
         yield client
 

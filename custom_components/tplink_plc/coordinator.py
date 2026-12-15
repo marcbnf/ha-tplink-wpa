@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 import logging
 
 from homeassistant.config_entries import ConfigEntry
@@ -11,8 +11,9 @@ from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
-from .const import CONF_EXPERIMENTAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import CONF_EXPERIMENTAL, DEFAULT_SCAN_INTERVAL, DOMAIN, PAUSE_DURATION
 from .device import DeviceIdentity, async_read_identity
 from .tddp import (
     CannotConnect,
@@ -83,6 +84,24 @@ class TplinkPlcCoordinator(DataUpdateCoordinator[TplinkPlcData]):
         # A refused login right after the web interface took the session can be a
         # conflict, not a wrong password: ask for the password on the second one.
         self._auth_failures = 0
+        # Set by the "pause" button: no poll before this time (UTC).
+        self.paused_until: datetime | None = None
+
+    async def async_pause(self) -> None:
+        """Stop polling for PAUSE_DURATION and let go of the connection."""
+        self.paused_until = dt_util.utcnow() + PAUSE_DURATION
+        await self.client.async_disconnect()
+        await self.async_refresh()
+
+    async def async_resume(self) -> None:
+        """Poll again now, even if the client was stepping aside."""
+        self.end_pause()
+        await self.async_refresh()
+
+    def end_pause(self) -> None:
+        """Forget any pause: called before a user action takes the session back."""
+        self.paused_until = None
+        self.client.clear_pause()
 
     async def _async_setup(self) -> None:
         """Read the device identity once, during the first refresh."""
@@ -92,6 +111,14 @@ class TplinkPlcCoordinator(DataUpdateCoordinator[TplinkPlcData]):
             raise self._translate(err) from err
 
     async def _async_update_data(self) -> TplinkPlcData:
+        if self.paused_until is not None:
+            if dt_util.utcnow() < self.paused_until:
+                raise UpdateFailed(
+                    translation_domain=DOMAIN,
+                    translation_key="paused",
+                    translation_placeholders={"time": dt_util.as_local(self.paused_until).strftime("%H:%M")},
+                )
+            self.paused_until = None
         try:
             data = await self._async_fetch()
         except TddpError as err:
