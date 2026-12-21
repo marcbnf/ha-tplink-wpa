@@ -1,5 +1,5 @@
 # Test and lint tools. pytest-homeassistant-custom-component pins Home Assistant.
 pytest-homeassistant-custom-component==0.13.375
 jsonschema>=4.26.0
-ruff>=0.17.7
-mypy>=2.4.1
+ruff>=0.17.8
+mypy>=2.5.0
